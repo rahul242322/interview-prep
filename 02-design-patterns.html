@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>02 - Design Patterns</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.7;color:#1a1a2e;background:#f0f2f5;padding:10px;font-size:16px}
+.container{max-width:800px;margin:0 auto;background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,0.1)}
+h1{font-size:1.5em;color:#0d47a1;border-bottom:3px solid #0d47a1;padding-bottom:10px;margin-bottom:20px}
+h2{font-size:1.3em;color:#1565c0;margin:25px 0 15px;padding:8px 12px;background:#e3f2fd;border-radius:8px}
+h3{font-size:1.1em;color:#c62828;margin:20px 0 10px}
+p,li{margin-bottom:8px}
+ul,ol{padding-left:20px;margin-bottom:15px}
+pre{background:#1e1e2e;color:#cdd6f4;padding:15px;border-radius:8px;overflow-x:auto;margin:12px 0;font-size:13px;line-height:1.5}
+code{font-family:'Fira Code',Consolas,monospace;font-size:0.9em}
+p code,li code{background:#e8eaf6;color:#c62828;padding:2px 6px;border-radius:4px}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;display:block;overflow-x:auto}
+th{background:#0d47a1;color:#fff;padding:10px 8px;text-align:left}
+td{padding:8px;border-bottom:1px solid #e0e0e0}
+tr:nth-child(even){background:#f5f5f5}
+hr{border:none;border-top:2px solid #e0e0e0;margin:25px 0}
+.tip{background:#fff3e0;border-left:4px solid #ff9800;padding:12px;border-radius:0 8px 8px 0;margin:15px 0}
+.nav{display:flex;justify-content:space-between;padding:10px 0;margin-bottom:15px;font-size:14px}
+.nav a{color:#0d47a1;text-decoration:none;padding:8px 12px;background:#e3f2fd;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="nav"><a href="01-core-java.html">← Prev</a><a href="00-index.html">📋 Index</a><a href="03-microservices.html">Next →</a></div>
+<h1>02 - Java Design Patterns</h1>
+
+<h2>Creational Patterns</h2>
+
+<h3>Q1: Explain Singleton Pattern. How to make it thread-safe?</h3>
+<p>Ensures only one instance of a class exists.</p>
+<pre><code>// 1. Eager Initialization
+public class Singleton {
+    private static final Singleton INSTANCE = new Singleton();
+    private Singleton() {}
+    public static Singleton getInstance() { return INSTANCE; }
+}
+
+// 2. Double-Checked Locking (Lazy, Thread-safe)
+public class Singleton {
+    private static volatile Singleton instance;
+    private Singleton() {}
+    public static Singleton getInstance() {
+        if (instance == null) {                 // first check (no lock)
+            synchronized (Singleton.class) {
+                if (instance == null) {         // second check (with lock)
+                    instance = new Singleton();
+                }
+            }
+        }
+        return instance;
+    }
+}
+
+// 3. Bill Pugh (Best approach - uses class loading guarantee)
+public class Singleton {
+    private Singleton() {}
+    private static class Holder {
+        private static final Singleton INSTANCE = new Singleton();
+    }
+    public static Singleton getInstance() { return Holder.INSTANCE; }
+}
+
+// 4. Enum Singleton (safest - handles serialization &amp; reflection)
+public enum Singleton {
+    INSTANCE;
+    public void doSomething() { }
+}</code></pre>
+
+<h3>Q2: Explain Factory and Abstract Factory Pattern.</h3>
+<pre><code>// Factory Method - creates objects without exposing creation logic
+public interface PaymentProcessor {
+    void process(Payment payment);
+}
+
+public class PaymentProcessorFactory {
+    public static PaymentProcessor create(String type) {
+        return switch (type) {
+            case "CARD"   -&gt; new CardPaymentProcessor();
+            case "WIRE"   -&gt; new WireTransferProcessor();
+            case "ACH"    -&gt; new ACHPaymentProcessor();
+            default -&gt; throw new IllegalArgumentException("Unknown: " + type);
+        };
+    }
+}
+
+// Abstract Factory - family of related objects
+public interface PaymentFactory {
+    PaymentProcessor createProcessor();
+    PaymentValidator createValidator();
+    PaymentNotifier createNotifier();
+}
+
+public class DomesticPaymentFactory implements PaymentFactory {
+    public PaymentProcessor createProcessor() { return new DomesticProcessor(); }
+    public PaymentValidator createValidator() { return new DomesticValidator(); }
+    public PaymentNotifier createNotifier() { return new DomesticNotifier(); }
+}
+
+public class InternationalPaymentFactory implements PaymentFactory {
+    public PaymentProcessor createProcessor() { return new SwiftProcessor(); }
+    public PaymentValidator createValidator() { return new SwiftValidator(); }
+    public PaymentNotifier createNotifier() { return new SwiftNotifier(); }
+}</code></pre>
+
+<h3>Q3: Explain Builder Pattern.</h3>
+<p>Used when object has many optional parameters.</p>
+<pre><code>public class PaymentRequest {
+    private final String fromAccount;
+    private final String toAccount;
+    private final BigDecimal amount;
+    private final String currency;
+    private final String reference;
+
+    private PaymentRequest(Builder builder) {
+        this.fromAccount = builder.fromAccount;
+        this.toAccount = builder.toAccount;
+        this.amount = builder.amount;
+        this.currency = builder.currency;
+        this.reference = builder.reference;
+    }
+
+    public static class Builder {
+        private final String fromAccount; // required
+        private final String toAccount;   // required
+        private final BigDecimal amount;  // required
+        private String currency = "USD";  // optional with default
+        private String reference;
+
+        public Builder(String from, String to, BigDecimal amount) {
+            this.fromAccount = from;
+            this.toAccount = to;
+            this.amount = amount;
+        }
+        public Builder currency(String c) { this.currency = c; return this; }
+        public Builder reference(String r) { this.reference = r; return this; }
+        public PaymentRequest build() { return new PaymentRequest(this); }
+    }
+}
+
+// Usage
+PaymentRequest req = new PaymentRequest.Builder("ACC1", "ACC2", new BigDecimal("1000"))
+    .currency("EUR")
+    .reference("PAY-001")
+    .build();</code></pre>
+
+<hr>
+<h2>Structural Patterns</h2>
+
+<h3>Q4: Explain Adapter Pattern.</h3>
+<p>Converts interface of one class into another that client expects.</p>
+<pre><code>// Legacy system returns XML
+public interface LegacyPaymentService {
+    String getPaymentXml(String id);
+}
+
+// New system expects JSON objects
+public interface ModernPaymentService {
+    PaymentDTO getPayment(String id);
+}
+
+// Adapter bridges the gap
+public class PaymentServiceAdapter implements ModernPaymentService {
+    private final LegacyPaymentService legacyService;
+    private final XmlToJsonConverter converter;
+
+    public PaymentDTO getPayment(String id) {
+        String xml = legacyService.getPaymentXml(id);
+        return converter.convert(xml, PaymentDTO.class);
+    }
+}</code></pre>
+
+<h3>Q5: Explain Decorator Pattern.</h3>
+<p>Adds behavior to objects dynamically without modifying original class.</p>
+<pre><code>public interface PaymentService {
+    void process(Payment payment);
+}
+
+public class BasicPaymentService implements PaymentService {
+    public void process(Payment payment) { /* core logic */ }
+}
+
+// Decorator: adds logging
+public class LoggingPaymentDecorator implements PaymentService {
+    private final PaymentService delegate;
+    public LoggingPaymentDecorator(PaymentService d) { this.delegate = d; }
+    public void process(Payment payment) {
+        log.info("Processing: {}", payment.getId());
+        delegate.process(payment);
+        log.info("Processed: {}", payment.getId());
+    }
+}
+
+// Stack decorators
+PaymentService service = new LoggingPaymentDecorator(
+    new ValidatingPaymentDecorator(
+        new BasicPaymentService()
+    )
+);</code></pre>
+
+<h3>Q6: Explain Proxy Pattern.</h3>
+<p>Controls access to an object.</p>
+<pre><code>// Caching proxy
+public class CachedAccountService implements AccountService {
+    private final AccountService realService;
+    private final Map&lt;String, Account&gt; cache = new ConcurrentHashMap&lt;&gt;();
+
+    public Account getAccount(String id) {
+        return cache.computeIfAbsent(id, realService::getAccount);
+    }
+}</code></pre>
+
+<hr>
+<h2>Behavioral Patterns</h2>
+
+<h3>Q7: Explain Strategy Pattern.</h3>
+<p>Defines a family of algorithms, encapsulates each one, makes them interchangeable.</p>
+<pre><code>public interface RoutingStrategy {
+    String route(Payment payment);
+}
+public class DomesticRoutingStrategy implements RoutingStrategy {
+    public String route(Payment payment) { return "ACH_GATEWAY"; }
+}
+public class InternationalRoutingStrategy implements RoutingStrategy {
+    public String route(Payment payment) { return "SWIFT_GATEWAY"; }
+}
+
+public class PaymentRouter {
+    private final Map&lt;String, RoutingStrategy&gt; strategies;
+    public String route(Payment payment) {
+        return strategies.get(payment.getType()).route(payment);
+    }
+}</code></pre>
+
+<h3>Q8: Explain Observer Pattern.</h3>
+<p>One-to-many dependency. When one object changes state, all dependents are notified.</p>
+<pre><code>public interface PaymentEventListener {
+    void onPaymentProcessed(PaymentEvent event);
+}
+
+public class PaymentEventPublisher {
+    private final List&lt;PaymentEventListener&gt; listeners = new ArrayList&lt;&gt;();
+    public void subscribe(PaymentEventListener l) { listeners.add(l); }
+    public void publishPaymentProcessed(Payment payment) {
+        PaymentEvent event = new PaymentEvent(payment);
+        listeners.forEach(l -&gt; l.onPaymentProcessed(event));
+    }
+}
+// In Spring: use @EventListener or ApplicationEventPublisher</code></pre>
+
+<h3>Q9: Explain Template Method Pattern.</h3>
+<p>Defines skeleton of an algorithm in base class, lets subclasses override specific steps.</p>
+<pre><code>public abstract class AbstractPaymentProcessor {
+    public final void process(Payment payment) {
+        validate(payment);
+        authenticate(payment);
+        execute(payment);
+        notify(payment);
+    }
+    protected abstract void validate(Payment payment);
+    protected abstract void execute(Payment payment);
+    protected void authenticate(Payment payment) { /* default */ }
+    protected void notify(Payment payment) { /* default */ }
+}
+
+public class WireTransferProcessor extends AbstractPaymentProcessor {
+    protected void validate(Payment p) { /* wire-specific */ }
+    protected void execute(Payment p) { /* SWIFT message sending */ }
+}</code></pre>
+
+<h3>Q10: Explain Chain of Responsibility Pattern.</h3>
+<p>Passes request along a chain of handlers. Each decides to process or pass to next.</p>
+<pre><code>public abstract class PaymentHandler {
+    private PaymentHandler next;
+    public PaymentHandler setNext(PaymentHandler next) {
+        this.next = next; return next;
+    }
+    public void handle(Payment payment) {
+        if (canHandle(payment)) { process(payment); }
+        else if (next != null) { next.handle(payment); }
+        else { throw new UnhandledPaymentException("No handler"); }
+    }
+    protected abstract boolean canHandle(Payment payment);
+    protected abstract void process(Payment payment);
+}
+
+// Build chain
+PaymentHandler chain = new FraudCheckHandler();
+chain.setNext(new ComplianceCheckHandler())
+     .setNext(new BalanceCheckHandler())
+     .setNext(new ExecutionHandler());
+chain.handle(payment);</code></pre>
+
+<hr>
+<div class="tip">
+<strong>💡 Key Interview Tips:</strong>
+<ul>
+<li>Always explain patterns with real-world banking/payment examples</li>
+<li>Know when to use which pattern — interviewers ask "which pattern would you use for X?"</li>
+<li>Singleton: mention thread safety and enum approach</li>
+<li>Factory: very common in enterprise Java — Spring uses it heavily</li>
+<li>Strategy + Factory combo is frequently asked</li>
+<li>Decorator is used in Java I/O streams (BufferedReader wraps FileReader)</li>
+</ul>
+</div>
+<div class="nav"><a href="01-core-java.html">← Prev</a><a href="00-index.html">📋 Index</a><a href="03-microservices.html">Next →</a></div>
+</div>
+</body>
+</html>

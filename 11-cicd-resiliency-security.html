@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11 - CI/CD, Resiliency & Security</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.7;color:#1a1a2e;background:#f0f2f5;padding:10px;font-size:16px}.container{max-width:800px;margin:0 auto;background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,0.1)}h1{font-size:1.5em;color:#0d47a1;border-bottom:3px solid #0d47a1;padding-bottom:10px;margin-bottom:20px}h2{font-size:1.3em;color:#1565c0;margin:25px 0 15px;padding:8px 12px;background:#e3f2fd;border-radius:8px}h3{font-size:1.1em;color:#c62828;margin:20px 0 10px}p,li{margin-bottom:8px}ul,ol{padding-left:20px;margin-bottom:15px}pre{background:#1e1e2e;color:#cdd6f4;padding:15px;border-radius:8px;overflow-x:auto;margin:12px 0;font-size:13px;line-height:1.5}code{font-family:'Fira Code',Consolas,monospace;font-size:0.9em}p code,li code{background:#e8eaf6;color:#c62828;padding:2px 6px;border-radius:4px}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;display:block;overflow-x:auto}th{background:#0d47a1;color:#fff;padding:10px 8px;text-align:left}td{padding:8px;border-bottom:1px solid #e0e0e0}tr:nth-child(even){background:#f5f5f5}hr{border:none;border-top:2px solid #e0e0e0;margin:25px 0}.tip{background:#fff3e0;border-left:4px solid #ff9800;padding:12px;border-radius:0 8px 8px 0;margin:15px 0}.nav{display:flex;justify-content:space-between;padding:10px 0;margin-bottom:15px;font-size:14px}.nav a{color:#0d47a1;text-decoration:none;padding:8px 12px;background:#e3f2fd;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="nav"><a href="10-sdlc-agile-scrum.html">← Prev</a><a href="00-index.html">📋 Index</a><a href="12-system-design.html">Next →</a></div>
+<h1>11 - CI/CD, Resiliency &amp; Security</h1>
+
+<h2>A. CI/CD</h2>
+<h3>Q1: What is CI/CD?</h3>
+<pre><code>CI: Developer commits → Auto build → Auto tests → Feedback (detect issues early)
+CD (Delivery): CI + Auto deploy to staging → Manual approval → Production
+CD (Deployment): CI + Auto deploy all the way to production</code></pre>
+
+<h3>Q2: Typical Pipeline?</h3>
+<pre><code>1. Code Commit (Git)
+2. Build (Maven/Gradle)
+3. Unit Tests (JUnit)
+4. Static Analysis (SonarQube)
+5. Integration Tests
+6. Build Docker Image
+7. Push to Registry (ECR/Nexus)
+8. Deploy to Staging
+9. Smoke/E2E Tests
+10. Manual Approval
+11. Deploy to Production
+12. Post-deploy verification</code></pre>
+
+<h3>Q3: Deployment Strategies?</h3>
+<table>
+<tr><th>Strategy</th><th>Description</th><th>Risk</th><th>Rollback</th></tr>
+<tr><td>Rolling</td><td>Replace instances one by one</td><td>Low</td><td>Slow</td></tr>
+<tr><td>Blue-Green</td><td>Two environments, switch traffic</td><td>Very low</td><td>Instant</td></tr>
+<tr><td>Canary</td><td>Small % traffic to new version</td><td>Low</td><td>Fast</td></tr>
+<tr><td>Recreate</td><td>Stop all old, start all new</td><td>High</td><td>Slow</td></tr>
+</table>
+<pre><code>Blue-Green:
+  Blue (v1) ← 100% traffic
+  Green (v2) deployed &amp; tested
+  Switch: Green ← 100% | Rollback: switch back to Blue
+
+Canary:
+  v1 ← 95% | v2 ← 5% (monitor)
+  Gradually: 10% → 25% → 50% → 100%</code></pre>
+
+<hr>
+<h2>B. Application Resiliency</h2>
+
+<h3>Q4: Circuit Breaker (Resilience4j)</h3>
+<pre><code>@CircuitBreaker(name = "paymentGateway", fallbackMethod = "fallback")
+public PaymentResponse callGateway(PaymentRequest req) {
+    return restTemplate.postForObject(gatewayUrl, req, PaymentResponse.class);
+}
+public PaymentResponse fallback(PaymentRequest req, Exception ex) {
+    return PaymentResponse.pending("Gateway unavailable, queued for retry");
+}
+// States: CLOSED → OPEN → HALF-OPEN</code></pre>
+
+<h3>Q5: Retry, Bulkhead, Rate Limiter</h3>
+<pre><code>// Retry
+@Retry(name = "paymentRetry", fallbackMethod = "retryFallback")
+// Config: maxAttempts=3, waitDuration=2s, exponentialBackoff
+
+// Bulkhead (isolation)
+@Bulkhead(name = "paymentBulkhead", type = Bulkhead.Type.THREADPOOL)
+// Limits concurrent calls, prevents one slow service consuming all threads
+
+// Rate Limiter
+@RateLimiter(name = "apiRateLimit")
+// Config: limitForPeriod=100, limitRefreshPeriod=1s
+
+// Timeout
+@TimeLimiter(name = "paymentTimeout")
+// Config: timeoutDuration=5s</code></pre>
+
+<h3>Q6: Health Checks?</h3>
+<pre><code>@Component
+public class PaymentGatewayHealthIndicator implements HealthIndicator {
+    public Health health() {
+        boolean up = checkGatewayConnection();
+        return up ? Health.up().withDetail("gateway", "reachable").build()
+                  : Health.down().withDetail("gateway", "unreachable").build();
+    }
+}
+// /actuator/health</code></pre>
+
+<hr>
+<h2>C. Security</h2>
+
+<h3>Q7: OWASP Top 10 (Key for Java)</h3>
+<pre><code>1. SQL Injection
+   BAD:  "SELECT * FROM users WHERE name = '" + input + "'"
+   GOOD: PreparedStatement with ? placeholders
+
+2. Broken Authentication → bcrypt, MFA, session timeout
+3. Sensitive Data Exposure → Encrypt at rest + transit (TLS)
+4. XSS → Sanitize/encode user input
+5. CSRF → Use CSRF tokens (Spring Security default)</code></pre>
+
+<h3>Q8: Spring Security?</h3>
+<pre><code>@Configuration @EnableWebSecurity
+public class SecurityConfig {
+    @Bean
+    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        http.authorizeHttpRequests(auth -&gt; auth
+                .requestMatchers("/api/public/**").permitAll()
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                .requestMatchers("/api/payments/**").hasAnyRole("USER", "ADMIN")
+                .anyRequest().authenticated())
+            .oauth2ResourceServer(o -&gt; o.jwt(Customizer.withDefaults()))
+            .csrf(csrf -&gt; csrf.disable())
+            .sessionManagement(s -&gt;
+                s.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+        return http.build();
+    }
+}</code></pre>
+
+<h3>Q9: JWT Authentication?</h3>
+<pre><code>Flow:
+1. Client sends credentials → /auth/login
+2. Server validates → returns JWT token
+3. Client sends: Authorization: Bearer &lt;token&gt;
+4. Server validates JWT on each request
+
+JWT = Header.Payload.Signature
+Header:  {"alg": "HS256", "typ": "JWT"}
+Payload: {"sub": "user123", "roles": ["USER"], "exp": 1700000000}
+Signature: HMACSHA256(base64(header) + "." + base64(payload), secret)</code></pre>
+
+<h3>Q10: Secrets Management?</h3>
+<pre><code># DON'T hardcode
+spring.datasource.password=mypassword  ← BAD
+
+# Use environment variables
+spring.datasource.password=${DB_PASSWORD}
+
+# Use AWS Secrets Manager / Parameter Store</code></pre>
+
+<hr>
+<div class="tip">
+<strong>💡 Key Interview Tips:</strong>
+<ul>
+<li>Draw a CI/CD pipeline diagram</li>
+<li>Know deployment strategies and when to use each</li>
+<li>Circuit Breaker states: CLOSED → OPEN → HALF-OPEN</li>
+<li>Security: OWASP Top 10 + parameterized queries</li>
+<li>Resilience4j replaced Hystrix (Netflix OSS)</li>
+</ul>
+</div>
+<div class="nav"><a href="10-sdlc-agile-scrum.html">← Prev</a><a href="00-index.html">📋 Index</a><a href="12-system-design.html">Next →</a></div>
+</div>
+</body>
+</html>

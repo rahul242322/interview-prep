@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>01 - Core Java</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.7;color:#1a1a2e;background:#f0f2f5;padding:10px;font-size:16px}
+.container{max-width:800px;margin:0 auto;background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,0.1)}
+h1{font-size:1.5em;color:#0d47a1;border-bottom:3px solid #0d47a1;padding-bottom:10px;margin-bottom:20px}
+h2{font-size:1.3em;color:#1565c0;margin:25px 0 15px;padding:8px 12px;background:#e3f2fd;border-radius:8px}
+h3{font-size:1.1em;color:#c62828;margin:20px 0 10px}
+p,li{margin-bottom:8px}
+ul,ol{padding-left:20px;margin-bottom:15px}
+pre{background:#1e1e2e;color:#cdd6f4;padding:15px;border-radius:8px;overflow-x:auto;margin:12px 0;font-size:13px;line-height:1.5}
+code{font-family:'Fira Code',Consolas,monospace;font-size:0.9em}
+p code,li code{background:#e8eaf6;color:#c62828;padding:2px 6px;border-radius:4px}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;display:block;overflow-x:auto}
+th{background:#0d47a1;color:#fff;padding:10px 8px;text-align:left}
+td{padding:8px;border-bottom:1px solid #e0e0e0}
+tr:nth-child(even){background:#f5f5f5}
+hr{border:none;border-top:2px solid #e0e0e0;margin:25px 0}
+.tip{background:#fff3e0;border-left:4px solid #ff9800;padding:12px;border-radius:0 8px 8px 0;margin:15px 0}
+.nav{display:flex;justify-content:space-between;padding:10px 0;margin-bottom:15px;font-size:14px}
+.nav a{color:#0d47a1;text-decoration:none;padding:8px 12px;background:#e3f2fd;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="nav"><a href="00-index.html">📋 Index</a><a href="02-design-patterns.html">Next →</a></div>
+<h1>01 - Core Java (Multithreading, Exception Handling, Defensive Programming)</h1>
+
+<h2>A. Java Multithreading</h2>
+
+<h3>Q1: What is the difference between Thread and Runnable?</h3>
+<table>
+<tr><th>Feature</th><th>Thread (extends)</th><th>Runnable (implements)</th></tr>
+<tr><td>Inheritance</td><td>Cannot extend another class</td><td>Can extend another class</td></tr>
+<tr><td>Reusability</td><td>Less reusable</td><td>More reusable</td></tr>
+<tr><td>Object sharing</td><td>Each thread has its own object</td><td>Same Runnable shared across threads</td></tr>
+<tr><td>Best practice</td><td>Avoid</td><td>Preferred</td></tr>
+</table>
+<pre><code>// Runnable approach (preferred)
+class MyTask implements Runnable {
+    public void run() {
+        System.out.println(Thread.currentThread().getName());
+    }
+}
+new Thread(new MyTask()).start();
+
+// Lambda (Java 8+)
+new Thread(() -&gt; System.out.println("Running")).start();</code></pre>
+
+<h3>Q2: What are the different thread states in Java?</h3>
+<ul>
+<li><strong>NEW</strong> → Thread created but not started</li>
+<li><strong>RUNNABLE</strong> → Thread executing or ready to execute</li>
+<li><strong>BLOCKED</strong> → Waiting to acquire a monitor lock</li>
+<li><strong>WAITING</strong> → Waiting indefinitely (wait(), join(), park())</li>
+<li><strong>TIMED_WAITING</strong> → Waiting for a specified time (sleep(), wait(timeout))</li>
+<li><strong>TERMINATED</strong> → Thread completed execution</li>
+</ul>
+
+<h3>Q3: Explain synchronized keyword and its types.</h3>
+<pre><code>// Method-level synchronization
+public synchronized void increment() {
+    count++;
+}
+
+// Block-level synchronization (preferred - finer control)
+public void increment() {
+    synchronized(this) {
+        count++;
+    }
+}
+
+// Static synchronization (locks on Class object)
+public static synchronized void staticMethod() {
+    // only one thread across ALL instances
+}</code></pre>
+
+<h3>Q4: What is the difference between wait(), notify(), and notifyAll()?</h3>
+<ul>
+<li><strong>wait()</strong> → Releases the lock and puts thread in WAITING state. Must be called inside synchronized block.</li>
+<li><strong>notify()</strong> → Wakes up ONE waiting thread (random). The awakened thread competes for the lock.</li>
+<li><strong>notifyAll()</strong> → Wakes up ALL waiting threads. They all compete for the lock.</li>
+</ul>
+<pre><code>// Producer-Consumer using wait/notify
+class SharedBuffer {
+    private Queue&lt;Integer&gt; queue = new LinkedList&lt;&gt;();
+    private int capacity = 5;
+
+    public synchronized void produce(int item) throws InterruptedException {
+        while (queue.size() == capacity) {
+            wait(); // buffer full, wait
+        }
+        queue.add(item);
+        notifyAll(); // notify consumers
+    }
+
+    public synchronized int consume() throws InterruptedException {
+        while (queue.isEmpty()) {
+            wait(); // buffer empty, wait
+        }
+        int item = queue.poll();
+        notifyAll(); // notify producers
+        return item;
+    }
+}</code></pre>
+
+<h3>Q5: What is a deadlock? How to prevent it?</h3>
+<p>Deadlock occurs when two or more threads are blocked forever, each waiting for the other's lock.</p>
+<pre><code>// Deadlock example
+Thread1: lock(A) → tries lock(B) → BLOCKED
+Thread2: lock(B) → tries lock(A) → BLOCKED</code></pre>
+<p><strong>Prevention strategies:</strong></p>
+<ul>
+<li>Lock ordering: Always acquire locks in the same order</li>
+<li>Lock timeout: Use tryLock() with timeout</li>
+<li>Avoid nested locks</li>
+<li>Use java.util.concurrent utilities</li>
+</ul>
+<pre><code>// Using tryLock to prevent deadlock
+ReentrantLock lock1 = new ReentrantLock();
+ReentrantLock lock2 = new ReentrantLock();
+
+if (lock1.tryLock(1, TimeUnit.SECONDS)) {
+    try {
+        if (lock2.tryLock(1, TimeUnit.SECONDS)) {
+            try {
+                // critical section
+            } finally { lock2.unlock(); }
+        }
+    } finally { lock1.unlock(); }
+}</code></pre>
+
+<h3>Q6: Explain ExecutorService and Thread Pools.</h3>
+<pre><code>// Fixed thread pool - fixed number of threads
+ExecutorService fixed = Executors.newFixedThreadPool(5);
+
+// Cached thread pool - creates threads as needed, reuses idle ones
+ExecutorService cached = Executors.newCachedThreadPool();
+
+// Single thread executor - one thread, tasks queued
+ExecutorService single = Executors.newSingleThreadExecutor();
+
+// Scheduled thread pool - for delayed/periodic tasks
+ScheduledExecutorService scheduled = Executors.newScheduledThreadPool(3);
+
+// Submit tasks
+Future&lt;String&gt; future = fixed.submit(() -&gt; { return "Result"; });
+String result = future.get(); // blocks until done
+
+// Always shutdown
+fixed.shutdown();</code></pre>
+
+<h3>Q7: What is volatile keyword?</h3>
+<ul>
+<li>Ensures visibility of changes across threads</li>
+<li>Reads/writes go directly to main memory (not CPU cache)</li>
+<li>Does NOT guarantee atomicity</li>
+</ul>
+<pre><code>private volatile boolean running = true;
+
+// Thread 1
+public void stop() { running = false; }
+
+// Thread 2
+public void run() {
+    while (running) { // always sees latest value
+        // do work
+    }
+}</code></pre>
+
+<h3>Q8: What is CompletableFuture?</h3>
+<pre><code>// Async computation
+CompletableFuture&lt;String&gt; future = CompletableFuture.supplyAsync(() -&gt; {
+    return fetchDataFromDB();
+});
+
+// Chaining
+future.thenApply(data -&gt; transform(data))
+      .thenAccept(result -&gt; System.out.println(result))
+      .exceptionally(ex -&gt; { ex.printStackTrace(); return null; });
+
+// Combining two futures
+CompletableFuture&lt;String&gt; f1 = CompletableFuture.supplyAsync(() -&gt; "Hello");
+CompletableFuture&lt;String&gt; f2 = CompletableFuture.supplyAsync(() -&gt; "World");
+CompletableFuture&lt;String&gt; combined = f1.thenCombine(f2, (a, b) -&gt; a + " " + b);</code></pre>
+
+<h3>Q9: ConcurrentHashMap vs Hashtable?</h3>
+<table>
+<tr><th>Feature</th><th>Hashtable</th><th>ConcurrentHashMap</th></tr>
+<tr><td>Locking</td><td>Entire map locked</td><td>Segment/bucket-level locking</td></tr>
+<tr><td>Null keys/values</td><td>Not allowed</td><td>Not allowed</td></tr>
+<tr><td>Performance</td><td>Poor under contention</td><td>High concurrency</td></tr>
+<tr><td>Iterator</td><td>Fail-fast</td><td>Weakly consistent</td></tr>
+</table>
+
+<h3>Q10: What is the Fork/Join Framework?</h3>
+<p>Used for divide-and-conquer parallelism. Splits tasks into subtasks, processes them in parallel, and joins results.</p>
+<pre><code>class SumTask extends RecursiveTask&lt;Long&gt; {
+    private int[] arr;
+    private int start, end;
+    private static final int THRESHOLD = 1000;
+
+    protected Long compute() {
+        if (end - start &lt;= THRESHOLD) {
+            long sum = 0;
+            for (int i = start; i &lt; end; i++) sum += arr[i];
+            return sum;
+        }
+        int mid = (start + end) / 2;
+        SumTask left = new SumTask(arr, start, mid);
+        SumTask right = new SumTask(arr, mid, end);
+        left.fork(); // async
+        return right.compute() + left.join(); // combine
+    }
+}
+ForkJoinPool pool = new ForkJoinPool();
+long result = pool.invoke(new SumTask(array, 0, array.length));</code></pre>
+
+<hr>
+<h2>B. Exception Handling</h2>
+
+<h3>Q11: Explain the exception hierarchy in Java.</h3>
+<pre><code>Throwable
+├── Error (unrecoverable - OutOfMemoryError, StackOverflowError)
+└── Exception
+    ├── Checked Exceptions (compile-time - IOException, SQLException)
+    └── RuntimeException (unchecked - NullPointerException, IllegalArgumentException)</code></pre>
+
+<h3>Q12: Checked vs Unchecked Exceptions?</h3>
+<table>
+<tr><th>Checked</th><th>Unchecked</th></tr>
+<tr><td>Compiler forces handling</td><td>No compile-time check</td></tr>
+<tr><td>Extends Exception</td><td>Extends RuntimeException</td></tr>
+<tr><td>IOException, SQLException</td><td>NullPointerException, ArrayIndexOutOfBoundsException</td></tr>
+<tr><td>Use for recoverable conditions</td><td>Use for programming errors</td></tr>
+</table>
+
+<h3>Q13: Best practices for exception handling?</h3>
+<pre><code>// 1. Catch specific exceptions, not generic
+try {
+    // code
+} catch (FileNotFoundException e) {
+    // handle specifically
+} catch (IOException e) {
+    // handle IO
+}
+
+// 2. Use try-with-resources (Java 7+)
+try (Connection conn = dataSource.getConnection();
+     PreparedStatement ps = conn.prepareStatement(sql)) {
+    // auto-closed
+}
+
+// 3. Don't swallow exceptions
+catch (Exception e) {
+    log.error("Failed to process", e); // LOG IT
+    throw new ServiceException("Processing failed", e); // or rethrow
+}
+
+// 4. Create custom exceptions for domain logic
+public class PaymentProcessingException extends RuntimeException {
+    private final String transactionId;
+    public PaymentProcessingException(String txnId, String msg, Throwable cause) {
+        super(msg, cause);
+        this.transactionId = txnId;
+    }
+}</code></pre>
+
+<h3>Q14: What is exception chaining?</h3>
+<pre><code>try {
+    // database operation
+} catch (SQLException e) {
+    throw new DataAccessException("Failed to fetch user", e); // preserves root cause
+}
+// Later: exception.getCause() returns the original SQLException</code></pre>
+
+<hr>
+<h2>C. Defensive Programming</h2>
+
+<h3>Q15: What is Defensive Programming?</h3>
+<p>Writing code that anticipates and handles unexpected inputs, states, and failures gracefully.</p>
+<p><strong>Key principles:</strong></p>
+<ul>
+<li>Validate all inputs at boundaries</li>
+<li>Fail fast with clear error messages</li>
+<li>Never trust external data</li>
+<li>Use immutable objects where possible</li>
+<li>Handle null explicitly</li>
+</ul>
+<pre><code>// Input validation
+public void transferMoney(Account from, Account to, BigDecimal amount) {
+    Objects.requireNonNull(from, "Source account cannot be null");
+    Objects.requireNonNull(to, "Target account cannot be null");
+    if (amount == null || amount.compareTo(BigDecimal.ZERO) &lt;= 0) {
+        throw new IllegalArgumentException("Amount must be positive, got: " + amount);
+    }
+    if (from.equals(to)) {
+        throw new IllegalArgumentException("Cannot transfer to same account");
+    }
+}
+
+// Defensive copy
+public class Transaction {
+    private final Date timestamp;
+    private final List&lt;String&gt; tags;
+
+    public Transaction(Date timestamp, List&lt;String&gt; tags) {
+        this.timestamp = new Date(timestamp.getTime());
+        this.tags = Collections.unmodifiableList(new ArrayList&lt;&gt;(tags));
+    }
+    public Date getTimestamp() {
+        return new Date(timestamp.getTime()); // return copy
+    }
+}
+
+// Using Optional to avoid null
+public Optional&lt;Account&gt; findAccount(String id) {
+    return Optional.ofNullable(accountRepository.findById(id));
+}</code></pre>
+
+<h3>Q16: What are Guard Clauses?</h3>
+<p>Early returns that validate preconditions at the start of a method.</p>
+<pre><code>public void processPayment(Payment payment) {
+    if (payment == null) return;
+    if (!payment.isValid()) throw new InvalidPaymentException("Invalid payment");
+    if (payment.getAmount().compareTo(MAX_LIMIT) &gt; 0) throw new LimitExceededException();
+
+    // main logic here - only reached if all guards pass
+    paymentGateway.process(payment);
+}</code></pre>
+
+<hr>
+<div class="tip">
+<strong>💡 Key Interview Tips:</strong>
+<ul>
+<li>Always mention thread safety when discussing shared mutable state</li>
+<li>Know the difference between synchronized, volatile, and Atomic classes</li>
+<li>Be ready to write Producer-Consumer, Deadlock detection code on whiteboard</li>
+<li>For exceptions: emphasize try-with-resources and custom exceptions</li>
+<li>For defensive programming: talk about input validation at API boundaries in microservices</li>
+</ul>
+</div>
+
+<div class="nav"><a href="00-index.html">📋 Index</a><a href="02-design-patterns.html">Next →</a></div>
+</div>
+</body>
+</html>

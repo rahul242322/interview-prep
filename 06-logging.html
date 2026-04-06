@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>06 - Logging</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.7;color:#1a1a2e;background:#f0f2f5;padding:10px;font-size:16px}.container{max-width:800px;margin:0 auto;background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,0.1)}h1{font-size:1.5em;color:#0d47a1;border-bottom:3px solid #0d47a1;padding-bottom:10px;margin-bottom:20px}h2{font-size:1.3em;color:#1565c0;margin:25px 0 15px;padding:8px 12px;background:#e3f2fd;border-radius:8px}h3{font-size:1.1em;color:#c62828;margin:20px 0 10px}p,li{margin-bottom:8px}ul,ol{padding-left:20px;margin-bottom:15px}pre{background:#1e1e2e;color:#cdd6f4;padding:15px;border-radius:8px;overflow-x:auto;margin:12px 0;font-size:13px;line-height:1.5}code{font-family:'Fira Code',Consolas,monospace;font-size:0.9em}p code,li code{background:#e8eaf6;color:#c62828;padding:2px 6px;border-radius:4px}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;display:block;overflow-x:auto}th{background:#0d47a1;color:#fff;padding:10px 8px;text-align:left}td{padding:8px;border-bottom:1px solid #e0e0e0}tr:nth-child(even){background:#f5f5f5}hr{border:none;border-top:2px solid #e0e0e0;margin:25px 0}.tip{background:#fff3e0;border-left:4px solid #ff9800;padding:12px;border-radius:0 8px 8px 0;margin:15px 0}.nav{display:flex;justify-content:space-between;padding:10px 0;margin-bottom:15px;font-size:14px}.nav a{color:#0d47a1;text-decoration:none;padding:8px 12px;background:#e3f2fd;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="nav"><a href="05-apache-camel.html">← Prev</a><a href="00-index.html">📋 Index</a><a href="07-testing-frameworks.html">Next →</a></div>
+<h1>06 - Logging (Log4j 2.x / Logback)</h1>
+
+<h3>Q1: Log4j 2.x vs Logback vs SLF4J?</h3>
+<table>
+<tr><th>Feature</th><th>SLF4J</th><th>Logback</th><th>Log4j 2.x</th></tr>
+<tr><td>Type</td><td>Facade/API</td><td>Implementation</td><td>Implementation</td></tr>
+<tr><td>Role</td><td>Abstraction layer</td><td>Default for Spring Boot</td><td>Alternative</td></tr>
+<tr><td>Async</td><td>N/A</td><td>AsyncAppender</td><td>Native (LMAX Disruptor)</td></tr>
+<tr><td>Performance</td><td>N/A</td><td>Good</td><td>Better (garbage-free)</td></tr>
+</table>
+<p>SLF4J is the API, Logback/Log4j2 are implementations. Always code against SLF4J.</p>
+<pre><code>import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class PaymentService {
+    private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
+
+    public void process(Payment payment) {
+        log.info("Processing payment: {}", payment.getId());
+        log.debug("Payment details: {}", payment);
+        try {
+            // process
+        } catch (Exception e) {
+            log.error("Failed to process payment {}", payment.getId(), e);
+        }
+    }
+}</code></pre>
+
+<h3>Q2: Log Levels?</h3>
+<pre><code>TRACE → Most detailed, method entry/exit
+DEBUG → Diagnostic info for developers
+INFO  → General operational events (default for production)
+WARN  → Potential issues, recoverable problems
+ERROR → Errors that need attention
+FATAL → Critical failures (Log4j2 only)</code></pre>
+
+<h3>Q3: Logback Configuration (logback-spring.xml)?</h3>
+<pre><code>&lt;configuration&gt;
+  &lt;appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender"&gt;
+    &lt;encoder&gt;
+      &lt;pattern&gt;%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n&lt;/pattern&gt;
+    &lt;/encoder&gt;
+  &lt;/appender&gt;
+
+  &lt;appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender"&gt;
+    &lt;file&gt;logs/payment-service.log&lt;/file&gt;
+    &lt;rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy"&gt;
+      &lt;fileNamePattern&gt;logs/payment.%d{yyyy-MM-dd}.%i.log.gz&lt;/fileNamePattern&gt;
+      &lt;maxFileSize&gt;100MB&lt;/maxFileSize&gt;
+      &lt;maxHistory&gt;30&lt;/maxHistory&gt;
+      &lt;totalSizeCap&gt;3GB&lt;/totalSizeCap&gt;
+    &lt;/rollingPolicy&gt;
+  &lt;/appender&gt;
+
+  &lt;logger name="com.bank.payment" level="DEBUG"/&gt;
+  &lt;logger name="org.springframework" level="WARN"/&gt;
+
+  &lt;springProfile name="prod"&gt;
+    &lt;root level="INFO"&gt;&lt;appender-ref ref="FILE"/&gt;&lt;/root&gt;
+  &lt;/springProfile&gt;
+&lt;/configuration&gt;</code></pre>
+
+<h3>Q4: What is MDC (Mapped Diagnostic Context)?</h3>
+<p>Adds contextual info to every log line — essential for tracing in microservices.</p>
+<pre><code>// Set MDC at request entry (filter/interceptor)
+public class RequestFilter implements Filter {
+    public void doFilter(ServletRequest req, ServletResponse res, FilterChain chain) {
+        try {
+            MDC.put("requestId", UUID.randomUUID().toString());
+            MDC.put("userId", extractUserId(req));
+            chain.doFilter(req, res);
+        } finally {
+            MDC.clear(); // ALWAYS clear to prevent memory leak
+        }
+    }
+}
+
+// Pattern: %d [%thread] [%X{requestId}] [%X{userId}] %-5level %logger - %msg%n
+// Output: 2024-01-15 10:30:00 [http-1] [abc-123] [user42] INFO PaymentService - Processing</code></pre>
+
+<h3>Q5: Logging Best Practices?</h3>
+<ul>
+<li>Use parameterized logging: <code>log.info("Payment {}", id)</code> NOT <code>log.info("Payment " + id)</code></li>
+<li>Don't log sensitive data (passwords, card numbers)</li>
+<li>Use MDC for request tracing</li>
+<li>Use async appenders in production</li>
+<li>Structure logs as JSON for ELK/CloudWatch</li>
+<li>Don't log inside tight loops</li>
+<li>Always log exception stack traces: <code>log.error("msg", exception)</code></li>
+</ul>
+
+<hr>
+<div class="tip">
+<strong>💡 Key Interview Tips:</strong>
+<ul>
+<li>Know SLF4J (API) vs Logback/Log4j2 (implementation)</li>
+<li>MDC is a very common interview question for microservices</li>
+<li>Understand async logging for performance</li>
+<li>Know how to change log levels at runtime (Actuator /loggers)</li>
+</ul>
+</div>
+<div class="nav"><a href="05-apache-camel.html">← Prev</a><a href="00-index.html">📋 Index</a><a href="07-testing-frameworks.html">Next →</a></div>
+</div>
+</body>
+</html>

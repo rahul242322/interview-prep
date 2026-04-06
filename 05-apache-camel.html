@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>05 - Apache Camel</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.7;color:#1a1a2e;background:#f0f2f5;padding:10px;font-size:16px}.container{max-width:800px;margin:0 auto;background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,0.1)}h1{font-size:1.5em;color:#0d47a1;border-bottom:3px solid #0d47a1;padding-bottom:10px;margin-bottom:20px}h2{font-size:1.3em;color:#1565c0;margin:25px 0 15px;padding:8px 12px;background:#e3f2fd;border-radius:8px}h3{font-size:1.1em;color:#c62828;margin:20px 0 10px}p,li{margin-bottom:8px}ul,ol{padding-left:20px;margin-bottom:15px}pre{background:#1e1e2e;color:#cdd6f4;padding:15px;border-radius:8px;overflow-x:auto;margin:12px 0;font-size:13px;line-height:1.5}code{font-family:'Fira Code',Consolas,monospace;font-size:0.9em}p code,li code{background:#e8eaf6;color:#c62828;padding:2px 6px;border-radius:4px}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;display:block;overflow-x:auto}th{background:#0d47a1;color:#fff;padding:10px 8px;text-align:left}td{padding:8px;border-bottom:1px solid #e0e0e0}tr:nth-child(even){background:#f5f5f5}hr{border:none;border-top:2px solid #e0e0e0;margin:25px 0}.tip{background:#fff3e0;border-left:4px solid #ff9800;padding:12px;border-radius:0 8px 8px 0;margin:15px 0}.nav{display:flex;justify-content:space-between;padding:10px 0;margin-bottom:15px;font-size:14px}.nav a{color:#0d47a1;text-decoration:none;padding:8px 12px;background:#e3f2fd;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="nav"><a href="04-spring-framework.html">← Prev</a><a href="00-index.html">📋 Index</a><a href="06-logging.html">Next →</a></div>
+<h1>05 - Apache Camel</h1>
+
+<h3>Q1: What is Apache Camel?</h3>
+<p>Open-source integration framework based on Enterprise Integration Patterns (EIP). Connects different systems using various protocols and data formats.</p>
+<ul>
+<li>300+ built-in components (Kafka, JMS, HTTP, FTP, JDBC)</li>
+<li>Multiple DSLs: Java, XML, YAML</li>
+<li>Lightweight and embeddable</li>
+<li>Works with Spring Boot</li>
+</ul>
+
+<h3>Q2: Core Concepts?</h3>
+<pre><code>CamelContext → Runtime container (like Spring ApplicationContext)
+Route        → Defines message flow from source to destination
+Endpoint     → URI-based connection point (kafka:topic, http://url, file:/path)
+Exchange     → Container for message during routing (in + out message)
+Processor    → Custom logic applied to exchange
+Component    → Factory for endpoints (KafkaComponent, JmsComponent)</code></pre>
+
+<h3>Q3: Camel Route Example</h3>
+<pre><code>@Component
+public class PaymentRoute extends RouteBuilder {
+    @Override
+    public void configure() {
+        from("file:input/payments?noop=true")
+            .routeId("payment-file-route")
+            .unmarshal().json(JsonLibrary.Jackson, Payment.class)
+            .filter(simple("${body.amount} &gt; 0"))
+            .process(exchange -&gt; {
+                Payment p = exchange.getIn().getBody(Payment.class);
+                p.setStatus("VALIDATED");
+                exchange.getIn().setBody(p);
+            })
+            .marshal().json(JsonLibrary.Jackson)
+            .to("kafka:payment-topic?brokers=localhost:9092");
+    }
+}</code></pre>
+
+<h3>Q4: Enterprise Integration Patterns (EIP)?</h3>
+<pre><code>// Content-Based Router
+from("direct:payments")
+    .choice()
+        .when(simple("${body.type} == 'DOMESTIC'")).to("direct:domestic")
+        .when(simple("${body.type} == 'INTERNATIONAL'")).to("direct:swift")
+        .otherwise().to("direct:unknown");
+
+// Splitter - split collection into individual messages
+from("direct:batchPayments")
+    .split(body())
+    .to("direct:processPayment");
+
+// Aggregator - combine multiple messages into one
+from("direct:responses")
+    .aggregate(header("correlationId"), new PaymentAggregationStrategy())
+    .completionSize(10).completionTimeout(5000)
+    .to("direct:batchResult");
+
+// Multicast - send to multiple destinations in parallel
+from("direct:payment")
+    .multicast().parallelProcessing()
+    .to("direct:audit", "direct:notification", "direct:reporting");
+
+// Wire Tap - send copy to another route (non-blocking)
+from("direct:payment")
+    .wireTap("direct:audit")
+    .to("direct:process");
+
+// Dead Letter Channel
+from("direct:payment")
+    .errorHandler(deadLetterChannel("kafka:dead-letter-topic")
+        .maximumRedeliveries(3).redeliveryDelay(1000))
+    .to("direct:process");</code></pre>
+
+<h3>Q5: Error Handling in Camel?</h3>
+<pre><code>public void configure() {
+    // Global error handler
+    errorHandler(defaultErrorHandler()
+        .maximumRedeliveries(3)
+        .redeliveryDelay(2000)
+        .retryAttemptedLogLevel(LoggingLevel.WARN));
+
+    // Exception-specific
+    onException(ConnectionException.class)
+        .maximumRedeliveries(5).handled(true)
+        .to("kafka:retry-topic");
+
+    onException(ValidationException.class)
+        .handled(true).to("kafka:dead-letter-topic");
+
+    // Try-catch in route
+    from("direct:payment")
+        .doTry()
+            .to("direct:process")
+        .doCatch(PaymentException.class)
+            .to("direct:handleError")
+        .doFinally()
+            .to("direct:audit")
+        .end();
+}</code></pre>
+
+<h3>Q6: Camel with Spring Boot?</h3>
+<pre><code>&lt;!-- pom.xml --&gt;
+&lt;dependency&gt;
+    &lt;groupId&gt;org.apache.camel.springboot&lt;/groupId&gt;
+    &lt;artifactId&gt;camel-spring-boot-starter&lt;/artifactId&gt;
+&lt;/dependency&gt;
+
+# application.yml
+camel:
+  springboot:
+    main-run-controller: true
+  component:
+    kafka:
+      brokers: localhost:9092
+
+// Routes auto-discovered via @Component</code></pre>
+
+<h3>Q7: Testing Camel Routes?</h3>
+<pre><code>@SpringBootTest @CamelSpringBootTest
+public class PaymentRouteTest {
+    @Autowired private ProducerTemplate template;
+    @EndpointInject("mock:result") private MockEndpoint mockResult;
+
+    @Test
+    public void testPaymentRoute() throws Exception {
+        mockResult.expectedMessageCount(1);
+        template.sendBody("direct:payment", new Payment("100", "USD"));
+        mockResult.assertIsSatisfied();
+    }
+}</code></pre>
+
+<hr>
+<div class="tip">
+<strong>💡 Key Interview Tips:</strong>
+<ul>
+<li>Know direct: (synchronous) vs seda: (async in-memory) vs kafka: endpoints</li>
+<li>Be ready to design a payment file processing route</li>
+<li>Understand Camel's role connecting legacy (SWIFT, FTP) with modern (Kafka, REST)</li>
+</ul>
+</div>
+<div class="nav"><a href="04-spring-framework.html">← Prev</a><a href="00-index.html">📋 Index</a><a href="06-logging.html">Next →</a></div>
+</div>
+</body>
+</html>

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>08 - Kafka</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.7;color:#1a1a2e;background:#f0f2f5;padding:10px;font-size:16px}.container{max-width:800px;margin:0 auto;background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,0.1)}h1{font-size:1.5em;color:#0d47a1;border-bottom:3px solid #0d47a1;padding-bottom:10px;margin-bottom:20px}h2{font-size:1.3em;color:#1565c0;margin:25px 0 15px;padding:8px 12px;background:#e3f2fd;border-radius:8px}h3{font-size:1.1em;color:#c62828;margin:20px 0 10px}p,li{margin-bottom:8px}ul,ol{padding-left:20px;margin-bottom:15px}pre{background:#1e1e2e;color:#cdd6f4;padding:15px;border-radius:8px;overflow-x:auto;margin:12px 0;font-size:13px;line-height:1.5}code{font-family:'Fira Code',Consolas,monospace;font-size:0.9em}p code,li code{background:#e8eaf6;color:#c62828;padding:2px 6px;border-radius:4px}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;display:block;overflow-x:auto}th{background:#0d47a1;color:#fff;padding:10px 8px;text-align:left}td{padding:8px;border-bottom:1px solid #e0e0e0}tr:nth-child(even){background:#f5f5f5}hr{border:none;border-top:2px solid #e0e0e0;margin:25px 0}.tip{background:#fff3e0;border-left:4px solid #ff9800;padding:12px;border-radius:0 8px 8px 0;margin:15px 0}.nav{display:flex;justify-content:space-between;padding:10px 0;margin-bottom:15px;font-size:14px}.nav a{color:#0d47a1;text-decoration:none;padding:8px 12px;background:#e3f2fd;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="nav"><a href="07-testing-frameworks.html">← Prev</a><a href="00-index.html">📋 Index</a><a href="09-database.html">Next →</a></div>
+<h1>08 - Kafka Messaging</h1>
+
+<h3>Q1: What is Apache Kafka?</h3>
+<p>Distributed event streaming platform for high-throughput, fault-tolerant, real-time data pipelines.</p>
+
+<h3>Q2: Kafka Architecture?</h3>
+<pre><code>Producer → Topic (Partition 0, 1, 2...) → Consumer Group
+                    ↓
+              Broker Cluster (Broker 1, 2, 3)
+
+Key components:
+- Broker: Kafka server that stores data
+- Topic: Category/feed name for messages
+- Partition: Ordered, immutable sequence within a topic
+- Offset: Unique ID for each message within a partition
+- Consumer Group: Set of consumers sharing the work
+- Replication Factor: Copies of each partition across brokers</code></pre>
+
+<h3>Q3: How does Kafka ensure ordering?</h3>
+<p>Messages ordered WITHIN a partition only. Use partition key for related messages.</p>
+<pre><code>// All payments for same account → same partition → ordered
+producer.send(new ProducerRecord&lt;&gt;("payments", accountId, paymentJson));
+// hash(accountId) % numPartitions = target partition</code></pre>
+
+<h3>Q4: Consumer Groups?</h3>
+<pre><code>Topic: payments (3 partitions)
+
+Consumer Group A (3 consumers):
+  Consumer 1 → Partition 0
+  Consumer 2 → Partition 1
+  Consumer 3 → Partition 2
+
+Rules:
+- Each partition → exactly ONE consumer in a group
+- consumers &gt; partitions → some idle
+- consumers &lt; partitions → some handle multiple
+- Different groups independently consume same topic</code></pre>
+
+<h3>Q5: Kafka Producer (Spring Boot)?</h3>
+<pre><code>@Service
+public class PaymentEventPublisher {
+    private final KafkaTemplate&lt;String, String&gt; kafkaTemplate;
+
+    public void publishPaymentCreated(Payment payment) {
+        String json = objectMapper.writeValueAsString(payment);
+        CompletableFuture&lt;SendResult&lt;String, String&gt;&gt; future =
+            kafkaTemplate.send("payment-events", payment.getAccountId(), json);
+
+        future.whenComplete((result, ex) -&gt; {
+            if (ex != null) log.error("Failed to publish", ex);
+            else log.info("Published to partition {} offset {}",
+                result.getRecordMetadata().partition(),
+                result.getRecordMetadata().offset());
+        });
+    }
+}</code></pre>
+
+<h3>Q6: Kafka Consumer (Spring Boot)?</h3>
+<pre><code>@Component
+public class PaymentEventConsumer {
+    @KafkaListener(topics = "payment-events", groupId = "payment-processor",
+                   concurrency = "3")
+    public void consume(@Payload String message,
+            @Header(KafkaHeaders.RECEIVED_PARTITION) int partition,
+            @Header(KafkaHeaders.OFFSET) long offset) {
+        log.info("Received partition {} offset {}", partition, offset);
+        Payment payment = objectMapper.readValue(message, Payment.class);
+        paymentService.process(payment);
+    }
+
+    // Manual ack for at-least-once
+    @KafkaListener(topics = "critical-payments", groupId = "critical")
+    public void consumeWithAck(String message, Acknowledgment ack) {
+        try {
+            processPayment(message);
+            ack.acknowledge(); // commit only after success
+        } catch (Exception e) {
+            log.error("Failed, will retry", e);
+            // don't ack → redelivered
+        }
+    }
+}</code></pre>
+
+<h3>Q7: Delivery Semantics?</h3>
+<table>
+<tr><th>Semantic</th><th>Description</th><th>How</th></tr>
+<tr><td>At-most-once</td><td>May lose, never duplicate</td><td>Auto-commit before processing</td></tr>
+<tr><td>At-least-once</td><td>Never lost, may duplicate</td><td>Commit after processing (default)</td></tr>
+<tr><td>Exactly-once</td><td>Processed exactly once</td><td>Idempotent producer + transactional</td></tr>
+</table>
+
+<h3>Q8: What is acks configuration?</h3>
+<pre><code>acks=0   → Fire and forget. Fastest, may lose data.
+acks=1   → Wait for leader. May lose if leader crashes before replication.
+acks=all → Wait for ALL in-sync replicas. Slowest, strongest. USE FOR PAYMENTS.</code></pre>
+
+<h3>Q9: Dead Letter Topic (poison pill handling)?</h3>
+<pre><code>factory.setCommonErrorHandler(new DefaultErrorHandler(
+    new DeadLetterPublishingRecoverer(kafkaTemplate),
+    new FixedBackOff(1000L, 3) // retry 3x with 1s delay
+));
+// Failed messages → payment-events.DLT</code></pre>
+
+<h3>Q10: Kafka vs RabbitMQ?</h3>
+<table>
+<tr><th>Feature</th><th>Kafka</th><th>RabbitMQ</th></tr>
+<tr><td>Model</td><td>Log-based (pull)</td><td>Queue-based (push)</td></tr>
+<tr><td>Throughput</td><td>Very high (millions/sec)</td><td>Moderate</td></tr>
+<tr><td>Ordering</td><td>Per partition</td><td>Per queue</td></tr>
+<tr><td>Retention</td><td>Configurable (days/forever)</td><td>Until consumed</td></tr>
+<tr><td>Replay</td><td>Yes</td><td>No</td></tr>
+<tr><td>Use case</td><td>Event streaming</td><td>Task queues, RPC</td></tr>
+</table>
+
+<hr>
+<div class="tip">
+<strong>💡 Key Interview Tips:</strong>
+<ul>
+<li>Know partition strategy and ordering for payments</li>
+<li>Understand consumer group rebalancing</li>
+<li>Be ready to explain exactly-once semantics</li>
+<li>Know acks=0 vs 1 vs all</li>
+<li>Common Q: "Design a payment event system with Kafka"</li>
+</ul>
+</div>
+<div class="nav"><a href="07-testing-frameworks.html">← Prev</a><a href="00-index.html">📋 Index</a><a href="09-database.html">Next →</a></div>
+</div>
+</body>
+</html>

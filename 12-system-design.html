@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>12 - System Design</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.7;color:#1a1a2e;background:#f0f2f5;padding:10px;font-size:16px}.container{max-width:800px;margin:0 auto;background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,0.1)}h1{font-size:1.5em;color:#0d47a1;border-bottom:3px solid #0d47a1;padding-bottom:10px;margin-bottom:20px}h2{font-size:1.3em;color:#1565c0;margin:25px 0 15px;padding:8px 12px;background:#e3f2fd;border-radius:8px}h3{font-size:1.1em;color:#c62828;margin:20px 0 10px}p,li{margin-bottom:8px}ul,ol{padding-left:20px;margin-bottom:15px}pre{background:#1e1e2e;color:#cdd6f4;padding:15px;border-radius:8px;overflow-x:auto;margin:12px 0;font-size:13px;line-height:1.5}code{font-family:'Fira Code',Consolas,monospace;font-size:0.9em}p code,li code{background:#e8eaf6;color:#c62828;padding:2px 6px;border-radius:4px}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;display:block;overflow-x:auto}th{background:#0d47a1;color:#fff;padding:10px 8px;text-align:left}td{padding:8px;border-bottom:1px solid #e0e0e0}tr:nth-child(even){background:#f5f5f5}hr{border:none;border-top:2px solid #e0e0e0;margin:25px 0}.tip{background:#fff3e0;border-left:4px solid #ff9800;padding:12px;border-radius:0 8px 8px 0;margin:15px 0}.nav{display:flex;justify-content:space-between;padding:10px 0;margin-bottom:15px;font-size:14px}.nav a{color:#0d47a1;text-decoration:none;padding:8px 12px;background:#e3f2fd;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="nav"><a href="11-cicd-resiliency-security.html">← Prev</a><a href="00-index.html">📋 Index</a><a href="13-banking-payments-domain.html">Next →</a></div>
+<h1>12 - System Design</h1>
+
+<h3>Q1: System Design Interview Approach</h3>
+<pre><code>Step 1: Clarify Requirements (2-3 min)
+  Functional + Non-functional (scale, latency, availability)
+
+Step 2: Back-of-envelope Estimation (2-3 min)
+  Users, requests/sec, storage
+
+Step 3: High-Level Design (10-15 min)
+  Components, data flow, API design, DB schema
+
+Step 4: Deep Dive (10-15 min)
+  Bottlenecks, DB choices, caching, queues
+
+Step 5: Trade-offs (5 min)
+  CAP theorem, consistency vs availability</code></pre>
+
+<h2>Design: Payment Processing System</h2>
+
+<h3>Q2: Architecture</h3>
+<pre><code>Client → API Gateway (Auth, Rate Limit) → ALB
+              ↓
+    ┌─────────┼─────────┐
+    ▼         ▼         ▼
+ Payment   Account   Notification
+ Service   Service   Service
+    │         │         │
+    ▼         ▼         ▼
+  RDS       RDS     DynamoDB
+ (Oracle)  (MySQL)
+    │
+  Kafka (event streaming between services)</code></pre>
+
+<h3>Q3: API Design</h3>
+<pre><code>POST /api/v1/payments          → Create payment
+GET  /api/v1/payments/{id}     → Get status
+GET  /api/v1/payments?account= → List by account
+PUT  /api/v1/payments/{id}/cancel → Cancel</code></pre>
+
+<h3>Q4: Database Schema</h3>
+<pre><code>CREATE TABLE payments (
+    id              VARCHAR(36) PRIMARY KEY,
+    idempotency_key VARCHAR(64) UNIQUE,
+    from_account    VARCHAR(20) NOT NULL,
+    to_account      VARCHAR(20) NOT NULL,
+    amount          DECIMAL(15,2) NOT NULL,
+    currency        VARCHAR(3),
+    type            VARCHAR(20),   -- DOMESTIC, INTERNATIONAL
+    status          VARCHAR(20),   -- PENDING, PROCESSING, COMPLETED, FAILED
+    created_at      TIMESTAMP,
+    updated_at      TIMESTAMP
+);
+
+CREATE TABLE payment_events (  -- audit trail
+    id          BIGINT PRIMARY KEY,
+    payment_id  VARCHAR(36),
+    event_type  VARCHAR(30),
+    event_data  JSON,
+    created_at  TIMESTAMP
+);</code></pre>
+
+<h3>Q5: Idempotency</h3>
+<pre><code>public PaymentResponse createPayment(PaymentRequest req) {
+    Optional&lt;Payment&gt; existing = repo.findByIdempotencyKey(req.getKey());
+    if (existing.isPresent()) return toResponse(existing.get()); // no duplicate
+
+    Payment payment = new Payment(req);
+    payment.setStatus("PENDING");
+    repo.save(payment);
+    kafkaTemplate.send("payment-created", payment.getId(), toJson(payment));
+    return toResponse(payment);
+}</code></pre>
+
+<hr>
+<h2>Key Concepts</h2>
+
+<h3>Q6: CAP Theorem</h3>
+<pre><code>Can only guarantee 2 of 3:
+- Consistency: Every read gets most recent write
+- Availability: Every request gets a response
+- Partition Tolerance: Works despite network failures
+
+Banking: Choose CP (Consistency + Partition Tolerance)
+→ Better to reject than give wrong balance</code></pre>
+
+<h3>Q7: Caching Strategies</h3>
+<pre><code>Cache-Aside:    App checks cache → miss → read DB → populate cache
+Write-Through:  Write to cache AND DB simultaneously
+Write-Behind:   Write to cache, async write to DB
+Read-Through:   Cache auto-loads from DB on miss
+
+Tools: Redis, Memcached
+"Two hard things in CS: cache invalidation and naming things"</code></pre>
+
+<h3>Q8: Load Balancing</h3>
+<pre><code>Round Robin:       Distribute evenly in order
+Least Connections: Send to server with fewest active
+IP Hash:           Same client → same server
+Weighted:          More traffic to powerful servers
+
+Tools: AWS ALB/NLB, Nginx, HAProxy</code></pre>
+
+<h3>Q9: Database Scaling</h3>
+<pre><code>Vertical: Bigger machine (limited)
+Horizontal:
+  Read Replicas: Writes to primary, reads from replicas
+  Sharding: Split data across DBs (by region, account)
+  Partitioning: Split table by date range</code></pre>
+
+<hr>
+<div class="tip">
+<strong>💡 Key Interview Tips:</strong>
+<ul>
+<li>Always clarify requirements first</li>
+<li>Draw diagrams — show your thought process</li>
+<li>Discuss trade-offs, not just solutions</li>
+<li>Know latency numbers: disk ~10ms, network ~1ms, Redis ~0.1ms</li>
+<li>For banking: emphasize consistency, idempotency, audit trails</li>
+</ul>
+</div>
+<div class="nav"><a href="11-cicd-resiliency-security.html">← Prev</a><a href="00-index.html">📋 Index</a><a href="13-banking-payments-domain.html">Next →</a></div>
+</div>
+</body>
+</html>

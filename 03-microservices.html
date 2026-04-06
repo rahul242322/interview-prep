@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>03 - Microservices</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.7;color:#1a1a2e;background:#f0f2f5;padding:10px;font-size:16px}
+.container{max-width:800px;margin:0 auto;background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,0.1)}
+h1{font-size:1.5em;color:#0d47a1;border-bottom:3px solid #0d47a1;padding-bottom:10px;margin-bottom:20px}
+h2{font-size:1.3em;color:#1565c0;margin:25px 0 15px;padding:8px 12px;background:#e3f2fd;border-radius:8px}
+h3{font-size:1.1em;color:#c62828;margin:20px 0 10px}
+p,li{margin-bottom:8px}
+ul,ol{padding-left:20px;margin-bottom:15px}
+pre{background:#1e1e2e;color:#cdd6f4;padding:15px;border-radius:8px;overflow-x:auto;margin:12px 0;font-size:13px;line-height:1.5}
+code{font-family:'Fira Code',Consolas,monospace;font-size:0.9em}
+p code,li code{background:#e8eaf6;color:#c62828;padding:2px 6px;border-radius:4px}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;display:block;overflow-x:auto}
+th{background:#0d47a1;color:#fff;padding:10px 8px;text-align:left}
+td{padding:8px;border-bottom:1px solid #e0e0e0}
+tr:nth-child(even){background:#f5f5f5}
+hr{border:none;border-top:2px solid #e0e0e0;margin:25px 0}
+.tip{background:#fff3e0;border-left:4px solid #ff9800;padding:12px;border-radius:0 8px 8px 0;margin:15px 0}
+.nav{display:flex;justify-content:space-between;padding:10px 0;margin-bottom:15px;font-size:14px}
+.nav a{color:#0d47a1;text-decoration:none;padding:8px 12px;background:#e3f2fd;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="nav"><a href="02-design-patterns.html">← Prev</a><a href="00-index.html">📋 Index</a><a href="04-spring-framework.html">Next →</a></div>
+<h1>03 - Microservices Architecture</h1>
+
+<h3>Q1: Microservices vs Monolith?</h3>
+<table>
+<tr><th>Aspect</th><th>Monolith</th><th>Microservices</th></tr>
+<tr><td>Deployment</td><td>Single deployable unit</td><td>Independent deployable services</td></tr>
+<tr><td>Scaling</td><td>Scale entire app</td><td>Scale individual services</td></tr>
+<tr><td>Tech stack</td><td>Single tech stack</td><td>Polyglot</td></tr>
+<tr><td>Database</td><td>Shared database</td><td>Database per service</td></tr>
+<tr><td>Failure</td><td>One bug can crash everything</td><td>Fault isolation per service</td></tr>
+<tr><td>Complexity</td><td>Simple initially</td><td>Complex infrastructure</td></tr>
+</table>
+
+<h3>Q2: Key Design Principles?</h3>
+<ul>
+<li><strong>Single Responsibility:</strong> Each service does one thing well</li>
+<li><strong>Loose Coupling:</strong> Services are independent, communicate via APIs</li>
+<li><strong>Database per Service:</strong> No shared databases</li>
+<li><strong>API First:</strong> Design contracts before implementation</li>
+<li><strong>Failure Isolation:</strong> One service failure shouldn't cascade</li>
+</ul>
+
+<h3>Q3: How do Microservices communicate?</h3>
+<h2>Synchronous</h2>
+<pre><code>REST (HTTP/JSON) — most common
+  Service A --HTTP GET--&gt; Service B
+  Simple, well understood, but tight coupling
+
+gRPC (HTTP/2, Protocol Buffers) — high performance
+  Binary protocol, faster than REST
+  Good for internal service-to-service</code></pre>
+
+<h2>Asynchronous</h2>
+<pre><code>Message Broker (Kafka, RabbitMQ)
+  Service A --publish--&gt; Kafka Topic --consume--&gt; Service B
+  Loose coupling, better resilience, event-driven</code></pre>
+
+<h3>Q4: What is API Gateway?</h3>
+<p>Single entry point for all client requests. Routes to appropriate microservice.</p>
+<ul>
+<li>Request routing</li>
+<li>Authentication/Authorization</li>
+<li>Rate limiting &amp; Load balancing</li>
+<li>Request/Response transformation</li>
+<li>Circuit breaking</li>
+</ul>
+<p>Tools: Spring Cloud Gateway, Kong, AWS API Gateway</p>
+
+<h3>Q5: What is Service Discovery?</h3>
+<p>Services register themselves and discover other services dynamically.</p>
+<pre><code>Client-side: Client queries registry, picks instance (Eureka + Ribbon)
+Server-side: Load balancer queries registry (AWS ALB, Kubernetes)
+
+Service A → Service Registry (Eureka) → finds Service B instances
+         → Load Balance → Service B (instance 1, 2, 3)</code></pre>
+
+<h3>Q6: Explain Circuit Breaker Pattern.</h3>
+<p>Prevents cascading failures when a downstream service is down.</p>
+<pre><code>States:
+CLOSED  → Normal operation, requests pass through
+OPEN    → Service failing, requests fail fast (no call made)
+HALF-OPEN → After timeout, allows limited requests to test recovery
+
+// Using Resilience4j
+@CircuitBreaker(name = "paymentService", fallbackMethod = "fallback")
+public PaymentResponse processPayment(PaymentRequest request) {
+    return paymentClient.process(request);
+}
+
+public PaymentResponse fallback(PaymentRequest request, Exception ex) {
+    return PaymentResponse.pending("Service temporarily unavailable");
+}</code></pre>
+
+<h3>Q7: What is Saga Pattern?</h3>
+<p>Manages distributed transactions across multiple microservices.</p>
+
+<h2>Choreography (event-based)</h2>
+<pre><code>Order Service → publishes "OrderCreated"
+Payment Service → listens, processes → publishes "PaymentCompleted"
+Inventory Service → listens, reserves → publishes "StockReserved"
+
+If Payment fails → publishes "PaymentFailed" → Order compensates</code></pre>
+
+<h2>Orchestration (central coordinator)</h2>
+<pre><code>Saga Orchestrator:
+  1. Call Payment Service → success
+  2. Call Inventory Service → success
+  3. Call Shipping Service → FAILS
+  4. Compensate: Undo Inventory → Undo Payment → Cancel Order</code></pre>
+
+<h3>Q8: Outbox Pattern for reliable messaging?</h3>
+<pre><code>BEGIN TRANSACTION
+  INSERT INTO payments (id, amount, status) VALUES (...)
+  INSERT INTO outbox (event_type, payload) VALUES ('PAYMENT_CREATED', '{...}')
+COMMIT
+
+// Separate process polls outbox table and publishes to Kafka
+// Guarantees: DB write + event publish are atomic</code></pre>
+
+<h3>Q9: What is CQRS?</h3>
+<p>Command Query Responsibility Segregation — separates read and write models.</p>
+<pre><code>Write Side (Commands):
+  Client → Command API → Write DB (normalized)
+
+Read Side (Queries):
+  Client → Query API → Read DB (denormalized, optimized)
+
+Sync: Write DB → Events → Read DB (eventual consistency)</code></pre>
+
+<h3>Q10: How to monitor Microservices?</h3>
+<ul>
+<li><strong>Distributed Tracing:</strong> Zipkin, Jaeger, AWS X-Ray</li>
+<li><strong>Centralized Logging:</strong> ELK Stack, CloudWatch</li>
+<li><strong>Metrics:</strong> Prometheus + Grafana, Micrometer</li>
+<li><strong>Health Checks:</strong> Spring Boot Actuator /health</li>
+</ul>
+
+<h3>Q11: Strangler Fig Pattern?</h3>
+<p>Migrate from monolith to microservices incrementally.</p>
+<pre><code>Phase 1: Route all traffic through API Gateway
+Phase 2: Extract one module → new microservice
+Phase 3: Repeat for other modules
+Phase 4: Monolith shrinks, eventually decommissioned</code></pre>
+
+<h3>Q12: API Versioning?</h3>
+<pre><code>// URL versioning
+GET /api/v1/payments
+GET /api/v2/payments
+
+// Header versioning
+Header: Accept-Version: v2
+
+// Content negotiation
+Header: Accept: application/vnd.company.payment.v2+json</code></pre>
+
+<hr>
+<div class="tip">
+<strong>💡 Key Interview Tips:</strong>
+<ul>
+<li>Draw architecture diagrams when explaining</li>
+<li>Always mention trade-offs (consistency vs availability)</li>
+<li>Know choreography vs orchestration sagas</li>
+<li>Be ready to design a payment processing system using microservices</li>
+<li>Mention resilience patterns: Circuit Breaker, Retry, Bulkhead, Timeout</li>
+</ul>
+</div>
+<div class="nav"><a href="02-design-patterns.html">← Prev</a><a href="00-index.html">📋 Index</a><a href="04-spring-framework.html">Next →</a></div>
+</div>
+</body>
+</html>

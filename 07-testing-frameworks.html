@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>07 - Testing Frameworks</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.7;color:#1a1a2e;background:#f0f2f5;padding:10px;font-size:16px}.container{max-width:800px;margin:0 auto;background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,0.1)}h1{font-size:1.5em;color:#0d47a1;border-bottom:3px solid #0d47a1;padding-bottom:10px;margin-bottom:20px}h2{font-size:1.3em;color:#1565c0;margin:25px 0 15px;padding:8px 12px;background:#e3f2fd;border-radius:8px}h3{font-size:1.1em;color:#c62828;margin:20px 0 10px}p,li{margin-bottom:8px}ul,ol{padding-left:20px;margin-bottom:15px}pre{background:#1e1e2e;color:#cdd6f4;padding:15px;border-radius:8px;overflow-x:auto;margin:12px 0;font-size:13px;line-height:1.5}code{font-family:'Fira Code',Consolas,monospace;font-size:0.9em}p code,li code{background:#e8eaf6;color:#c62828;padding:2px 6px;border-radius:4px}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;display:block;overflow-x:auto}th{background:#0d47a1;color:#fff;padding:10px 8px;text-align:left}td{padding:8px;border-bottom:1px solid #e0e0e0}tr:nth-child(even){background:#f5f5f5}hr{border:none;border-top:2px solid #e0e0e0;margin:25px 0}.tip{background:#fff3e0;border-left:4px solid #ff9800;padding:12px;border-radius:0 8px 8px 0;margin:15px 0}.nav{display:flex;justify-content:space-between;padding:10px 0;margin-bottom:15px;font-size:14px}.nav a{color:#0d47a1;text-decoration:none;padding:8px 12px;background:#e3f2fd;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="nav"><a href="06-logging.html">← Prev</a><a href="00-index.html">📋 Index</a><a href="08-kafka.html">Next →</a></div>
+<h1>07 - Testing Frameworks (JUnit, Selenium)</h1>
+
+<h2>A. JUnit 5</h2>
+
+<h3>Q1: Key JUnit 5 Annotations?</h3>
+<pre><code>@Test                    // marks a test method
+@DisplayName("...")      // readable test name
+@BeforeEach              // runs before each test (was @Before in JUnit 4)
+@AfterEach               // runs after each test
+@BeforeAll               // runs once before all tests (static)
+@AfterAll                // runs once after all tests (static)
+@Disabled                // skip this test
+@Nested                  // group related tests
+@ParameterizedTest       // run test with different inputs
+@RepeatedTest(5)         // run test N times
+@Timeout(5)              // fail if takes longer</code></pre>
+
+<h3>Q2: Write a JUnit 5 test for PaymentService</h3>
+<pre><code>@ExtendWith(MockitoExtension.class)
+class PaymentServiceTest {
+    @Mock private PaymentRepository paymentRepo;
+    @Mock private NotificationService notificationService;
+    @InjectMocks private PaymentService paymentService;
+
+    @Test
+    @DisplayName("Should process valid payment successfully")
+    void shouldProcessValidPayment() {
+        Payment p = new Payment("PAY-001", new BigDecimal("1000"), "USD");
+        when(paymentRepo.save(any(Payment.class))).thenReturn(p);
+
+        PaymentResult result = paymentService.process(p);
+
+        assertAll(
+            () -&gt; assertEquals("COMPLETED", result.getStatus()),
+            () -&gt; assertNotNull(result.getTransactionId())
+        );
+        verify(paymentRepo).save(p);
+        verify(notificationService).sendConfirmation(p);
+    }
+
+    @Test
+    @DisplayName("Should throw exception for negative amount")
+    void shouldRejectNegativeAmount() {
+        Payment invalid = new Payment("PAY-002", new BigDecimal("-100"), "USD");
+        assertThrows(IllegalArgumentException.class,
+            () -&gt; paymentService.process(invalid));
+        verify(paymentRepo, never()).save(any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1000,USD,STANDARD", "50000,USD,HIGH_VALUE", "1000000,USD,REQUIRES_APPROVAL"})
+    void shouldClassifyPaymentByAmount(String amount, String currency, String expected) {
+        Payment p = new Payment("PAY-003", new BigDecimal(amount), currency);
+        assertEquals(expected, paymentService.classify(p));
+    }
+
+    @Nested
+    @DisplayName("International Payment Tests")
+    class InternationalPaymentTests {
+        @Test
+        void shouldRequireSwiftCode() {
+            Payment intl = new Payment("PAY-005", new BigDecimal("5000"), "EUR");
+            intl.setType("INTERNATIONAL");
+            assertThrows(MissingSwiftCodeException.class,
+                () -&gt; paymentService.process(intl));
+        }
+    }
+}</code></pre>
+
+<h3>Q3: Mockito Key Concepts?</h3>
+<pre><code>// Stubbing
+when(repo.findById("123")).thenReturn(Optional.of(payment));
+when(service.process(any())).thenThrow(new RuntimeException("DB down"));
+
+// Verification
+verify(repo).save(payment);                  // called once
+verify(repo, times(2)).save(any());          // called twice
+verify(repo, never()).delete(any());         // never called
+
+// Argument Captor
+ArgumentCaptor&lt;Payment&gt; captor = ArgumentCaptor.forClass(Payment.class);
+verify(repo).save(captor.capture());
+assertEquals("PROCESSED", captor.getValue().getStatus());
+
+// Spy (partial mock)
+PaymentService spy = spy(new PaymentService());
+doReturn(result).when(spy).callExternalService(any());</code></pre>
+
+<h3>Q4: Spring Boot Integration Testing?</h3>
+<pre><code>@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@AutoConfigureMockMvc
+class PaymentControllerIntegrationTest {
+    @Autowired private MockMvc mockMvc;
+    @MockBean private PaymentService paymentService;
+
+    @Test
+    void shouldCreatePayment() throws Exception {
+        when(paymentService.process(any())).thenReturn(new PaymentResult("OK"));
+
+        mockMvc.perform(post("/api/payments")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"amount\": 1000, \"currency\": \"USD\"}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.status").value("OK"));
+    }
+}</code></pre>
+
+<hr>
+<h2>B. Selenium</h2>
+
+<h3>Q5: Basic Selenium WebDriver?</h3>
+<pre><code>public class PaymentUITest {
+    private WebDriver driver;
+
+    @BeforeEach
+    void setUp() {
+        driver = new ChromeDriver();
+        driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(10));
+    }
+
+    @Test
+    void shouldSubmitPayment() {
+        driver.get("http://localhost:8080/payments");
+        driver.findElement(By.id("fromAccount")).sendKeys("ACC-001");
+        driver.findElement(By.id("amount")).sendKeys("1000");
+        driver.findElement(By.id("submitBtn")).click();
+
+        WebElement confirmation = driver.findElement(By.id("confirmation"));
+        assertTrue(confirmation.getText().contains("Payment Submitted"));
+    }
+
+    @Test
+    void shouldUseExplicitWait() {
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        WebElement el = wait.until(
+            ExpectedConditions.visibilityOfElementLocated(By.id("result")));
+        assertEquals("Success", el.getText());
+    }
+
+    @AfterEach
+    void tearDown() { if (driver != null) driver.quit(); }
+}</code></pre>
+
+<h3>Q6: Page Object Model (POM)?</h3>
+<pre><code>public class PaymentPage {
+    private final WebDriver driver;
+    @FindBy(id = "fromAccount") private WebElement fromField;
+    @FindBy(id = "amount") private WebElement amountField;
+    @FindBy(id = "submitBtn") private WebElement submitButton;
+
+    public PaymentPage(WebDriver driver) {
+        this.driver = driver;
+        PageFactory.initElements(driver, this);
+    }
+    public ConfirmationPage submitPayment(String from, String amount) {
+        fromField.sendKeys(from);
+        amountField.sendKeys(amount);
+        submitButton.click();
+        return new ConfirmationPage(driver);
+    }
+}
+
+// Test uses page objects
+@Test void testPayment() {
+    PaymentPage page = new PaymentPage(driver);
+    ConfirmationPage confirm = page.submitPayment("ACC1", "1000");
+    assertTrue(confirm.isSuccessful());
+}</code></pre>
+
+<hr>
+<div class="tip">
+<strong>💡 Key Interview Tips:</strong>
+<ul>
+<li>Know JUnit 5 vs JUnit 4 (@BeforeEach vs @Before, @ExtendWith vs @RunWith)</li>
+<li>Understand @Mock vs @MockBean (Mockito vs Spring context)</li>
+<li>Be ready to write a test with mocked dependencies</li>
+<li>Testing pyramid: Unit (most) → Integration → E2E/UI (least)</li>
+</ul>
+</div>
+<div class="nav"><a href="06-logging.html">← Prev</a><a href="00-index.html">📋 Index</a><a href="08-kafka.html">Next →</a></div>
+</div>
+</body>
+</html>

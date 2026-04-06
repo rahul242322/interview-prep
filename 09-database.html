@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>09 - Database</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.7;color:#1a1a2e;background:#f0f2f5;padding:10px;font-size:16px}.container{max-width:800px;margin:0 auto;background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,0.1)}h1{font-size:1.5em;color:#0d47a1;border-bottom:3px solid #0d47a1;padding-bottom:10px;margin-bottom:20px}h2{font-size:1.3em;color:#1565c0;margin:25px 0 15px;padding:8px 12px;background:#e3f2fd;border-radius:8px}h3{font-size:1.1em;color:#c62828;margin:20px 0 10px}p,li{margin-bottom:8px}ul,ol{padding-left:20px;margin-bottom:15px}pre{background:#1e1e2e;color:#cdd6f4;padding:15px;border-radius:8px;overflow-x:auto;margin:12px 0;font-size:13px;line-height:1.5}code{font-family:'Fira Code',Consolas,monospace;font-size:0.9em}p code,li code{background:#e8eaf6;color:#c62828;padding:2px 6px;border-radius:4px}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;display:block;overflow-x:auto}th{background:#0d47a1;color:#fff;padding:10px 8px;text-align:left}td{padding:8px;border-bottom:1px solid #e0e0e0}tr:nth-child(even){background:#f5f5f5}hr{border:none;border-top:2px solid #e0e0e0;margin:25px 0}.tip{background:#fff3e0;border-left:4px solid #ff9800;padding:12px;border-radius:0 8px 8px 0;margin:15px 0}.nav{display:flex;justify-content:space-between;padding:10px 0;margin-bottom:15px;font-size:14px}.nav a{color:#0d47a1;text-decoration:none;padding:8px 12px;background:#e3f2fd;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="nav"><a href="08-kafka.html">← Prev</a><a href="00-index.html">📋 Index</a><a href="10-sdlc-agile-scrum.html">Next →</a></div>
+<h1>09 - Database (Oracle, MySQL)</h1>
+
+<h3>Q1: SQL JOINs</h3>
+<pre><code>-- INNER JOIN: Only matching rows
+SELECT p.payment_id, a.account_name
+FROM payments p INNER JOIN accounts a ON p.account_id = a.id;
+
+-- LEFT JOIN: All left + matching right (NULL if no match)
+SELECT a.account_name, p.payment_id
+FROM accounts a LEFT JOIN payments p ON a.id = p.account_id;
+
+-- SELF JOIN
+SELECT e.name AS employee, m.name AS manager
+FROM employees e LEFT JOIN employees m ON e.manager_id = m.id;</code></pre>
+
+<h3>Q2: Indexes</h3>
+<pre><code>-- B-Tree Index (default)
+CREATE INDEX idx_payment_date ON payments(payment_date);
+
+-- Composite Index
+CREATE INDEX idx_acct_date ON payments(account_id, payment_date);
+-- Leftmost prefix rule: helps account_id alone OR account_id+date
+-- NOT payment_date alone
+
+-- Unique Index
+CREATE UNIQUE INDEX idx_txn_ref ON payments(transaction_ref);</code></pre>
+<p><strong>When to index:</strong> WHERE, JOIN, ORDER BY, GROUP BY columns, foreign keys</p>
+<p><strong>When NOT:</strong> Small tables, low cardinality, frequently updated columns</p>
+
+<h3>Q3: ACID Properties</h3>
+<table>
+<tr><th>Property</th><th>Description</th><th>Example</th></tr>
+<tr><td>Atomicity</td><td>All or nothing</td><td>Debit + credit both succeed or both fail</td></tr>
+<tr><td>Consistency</td><td>Valid state to valid state</td><td>Balance can't go negative</td></tr>
+<tr><td>Isolation</td><td>Concurrent txns don't interfere</td><td>Two transfers don't corrupt</td></tr>
+<tr><td>Durability</td><td>Committed data survives crashes</td><td>After commit, data on disk</td></tr>
+</table>
+
+<h3>Q4: Transaction Isolation Levels</h3>
+<table>
+<tr><th>Level</th><th>Dirty Read</th><th>Non-Repeatable</th><th>Phantom</th></tr>
+<tr><td>READ UNCOMMITTED</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+<tr><td>READ COMMITTED</td><td>No</td><td>Yes</td><td>Yes</td></tr>
+<tr><td>REPEATABLE READ</td><td>No</td><td>No</td><td>Yes</td></tr>
+<tr><td>SERIALIZABLE</td><td>No</td><td>No</td><td>No</td></tr>
+</table>
+<p>Oracle default: READ COMMITTED | MySQL InnoDB default: REPEATABLE READ</p>
+
+<h3>Q5: Oracle vs MySQL</h3>
+<table>
+<tr><th>Feature</th><th>Oracle</th><th>MySQL (InnoDB)</th></tr>
+<tr><td>Default isolation</td><td>READ COMMITTED</td><td>REPEATABLE READ</td></tr>
+<tr><td>Auto-commit</td><td>OFF</td><td>ON</td></tr>
+<tr><td>Sequences</td><td>CREATE SEQUENCE</td><td>AUTO_INCREMENT</td></tr>
+<tr><td>Pagination</td><td>FETCH FIRST</td><td>LIMIT/OFFSET</td></tr>
+<tr><td>Licensing</td><td>Commercial</td><td>Open source</td></tr>
+</table>
+
+<h3>Q6: Query Optimization</h3>
+<pre><code>-- 1. Use EXPLAIN
+EXPLAIN SELECT * FROM payments WHERE account_id = 'ACC-001';
+
+-- 2. Select only needed columns (avoid SELECT *)
+SELECT payment_id, amount, status FROM payments;
+
+-- 3. EXISTS instead of IN
+SELECT * FROM accounts a
+WHERE EXISTS (SELECT 1 FROM payments p WHERE p.account_id = a.id);
+
+-- 4. Don't use functions on indexed columns
+-- Bad:  WHERE YEAR(payment_date) = 2024
+-- Good: WHERE payment_date &gt;= '2024-01-01' AND payment_date &lt; '2025-01-01'
+
+-- 5. UNION ALL instead of UNION (avoids sort)</code></pre>
+
+<h3>Q7: Window Functions</h3>
+<pre><code>-- ROW_NUMBER: latest payment per account
+SELECT * FROM (
+  SELECT payment_id, amount,
+    ROW_NUMBER() OVER (PARTITION BY account_id ORDER BY payment_date DESC) AS rn
+  FROM payments
+) WHERE rn = 1;
+
+-- Running total
+SELECT payment_date, amount,
+  SUM(amount) OVER (ORDER BY payment_date) AS running_total
+FROM payments;
+
+-- LAG / LEAD
+SELECT payment_date, amount,
+  LAG(amount, 1) OVER (ORDER BY payment_date) AS prev_amount,
+  amount - LAG(amount, 1) OVER (ORDER BY payment_date) AS diff
+FROM payments;</code></pre>
+
+<h3>Q8: Connection Pooling (HikariCP)</h3>
+<pre><code># Spring Boot default
+spring:
+  datasource:
+    url: jdbc:oracle:thin:@localhost:1521:xe
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      idle-timeout: 300000
+      connection-timeout: 30000
+      max-lifetime: 1800000</code></pre>
+
+<hr>
+<div class="tip">
+<strong>💡 Key Interview Tips:</strong>
+<ul>
+<li>Be ready to write complex SQL (JOINs, subqueries, window functions)</li>
+<li>Know how to read EXPLAIN plans</li>
+<li>ACID and isolation levels — critical for banking</li>
+<li>HikariCP configuration commonly asked</li>
+<li>Understand partitioning for large transaction tables</li>
+</ul>
+</div>
+<div class="nav"><a href="08-kafka.html">← Prev</a><a href="00-index.html">📋 Index</a><a href="10-sdlc-agile-scrum.html">Next →</a></div>
+</div>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10 - SDLC & Agile/Scrum</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.7;color:#1a1a2e;background:#f0f2f5;padding:10px;font-size:16px}.container{max-width:800px;margin:0 auto;background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,0.1)}h1{font-size:1.5em;color:#0d47a1;border-bottom:3px solid #0d47a1;padding-bottom:10px;margin-bottom:20px}h2{font-size:1.3em;color:#1565c0;margin:25px 0 15px;padding:8px 12px;background:#e3f2fd;border-radius:8px}h3{font-size:1.1em;color:#c62828;margin:20px 0 10px}p,li{margin-bottom:8px}ul,ol{padding-left:20px;margin-bottom:15px}pre{background:#1e1e2e;color:#cdd6f4;padding:15px;border-radius:8px;overflow-x:auto;margin:12px 0;font-size:13px;line-height:1.5}code{font-family:'Fira Code',Consolas,monospace;font-size:0.9em}p code,li code{background:#e8eaf6;color:#c62828;padding:2px 6px;border-radius:4px}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;display:block;overflow-x:auto}th{background:#0d47a1;color:#fff;padding:10px 8px;text-align:left}td{padding:8px;border-bottom:1px solid #e0e0e0}tr:nth-child(even){background:#f5f5f5}hr{border:none;border-top:2px solid #e0e0e0;margin:25px 0}.tip{background:#fff3e0;border-left:4px solid #ff9800;padding:12px;border-radius:0 8px 8px 0;margin:15px 0}.nav{display:flex;justify-content:space-between;padding:10px 0;margin-bottom:15px;font-size:14px}.nav a{color:#0d47a1;text-decoration:none;padding:8px 12px;background:#e3f2fd;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="nav"><a href="09-database.html">← Prev</a><a href="00-index.html">📋 Index</a><a href="11-cicd-resiliency-security.html">Next →</a></div>
+<h1>10 - SDLC &amp; Agile / Scrum</h1>
+
+<h2>A. SDLC</h2>
+<h3>Q1: SDLC Phases?</h3>
+<pre><code>1. Requirements Gathering → What to build (BRD, user stories)
+2. System Design → How to build (HLD, LLD, architecture)
+3. Implementation → Write code
+4. Testing → Verify (unit, integration, UAT)
+5. Deployment → Release to production
+6. Maintenance → Bug fixes, enhancements, monitoring</code></pre>
+
+<h3>Q2: SDLC Models?</h3>
+<table>
+<tr><th>Model</th><th>Description</th><th>When</th></tr>
+<tr><td>Waterfall</td><td>Sequential, no going back</td><td>Fixed requirements</td></tr>
+<tr><td>Agile</td><td>Iterative, incremental</td><td>Evolving requirements</td></tr>
+<tr><td>V-Model</td><td>Each dev phase has test phase</td><td>Safety-critical</td></tr>
+<tr><td>DevOps</td><td>Continuous dev + ops</td><td>Cloud-native apps</td></tr>
+</table>
+
+<hr>
+<h2>B. Agile</h2>
+<h3>Q3: 4 Agile Values?</h3>
+<ol>
+<li>Individuals and interactions over processes and tools</li>
+<li>Working software over comprehensive documentation</li>
+<li>Customer collaboration over contract negotiation</li>
+<li>Responding to change over following a plan</li>
+</ol>
+
+<hr>
+<h2>C. Scrum</h2>
+<h3>Q4: Scrum Roles?</h3>
+<table>
+<tr><th>Role</th><th>Responsibility</th></tr>
+<tr><td>Product Owner</td><td>Defines WHAT. Owns backlog, prioritizes, represents stakeholders</td></tr>
+<tr><td>Scrum Master</td><td>Facilitates HOW. Removes impediments, coaches team</td></tr>
+<tr><td>Dev Team</td><td>Builds product. Self-organizing, cross-functional, 5-9 members</td></tr>
+</table>
+
+<h3>Q5: Scrum Ceremonies?</h3>
+<table>
+<tr><th>Event</th><th>Duration</th><th>Purpose</th></tr>
+<tr><td>Sprint Planning</td><td>2-4 hrs</td><td>Select items, define sprint goal</td></tr>
+<tr><td>Daily Standup</td><td>15 min</td><td>Yesterday, today, blockers</td></tr>
+<tr><td>Sprint Review</td><td>1-2 hrs</td><td>Demo to stakeholders</td></tr>
+<tr><td>Retrospective</td><td>1-1.5 hrs</td><td>What went well, improve</td></tr>
+<tr><td>Backlog Refinement</td><td>1-2 hrs</td><td>Clarify, estimate, split stories</td></tr>
+</table>
+
+<h3>Q6: Scrum Artifacts?</h3>
+<ul>
+<li><strong>Product Backlog:</strong> Ordered list of everything needed (owned by PO)</li>
+<li><strong>Sprint Backlog:</strong> Items selected for current sprint</li>
+<li><strong>Increment:</strong> Sum of completed items (shippable product)</li>
+<li><strong>Definition of Done:</strong> Checklist for story completion</li>
+</ul>
+<pre><code>Example DoD:
+✅ Code written and peer-reviewed
+✅ Unit tests (&gt;80% coverage)
+✅ Integration tests pass
+✅ No critical Sonar issues
+✅ API docs updated
+✅ Deployed to staging
+✅ QA sign-off</code></pre>
+
+<h3>Q7: User Story Format?</h3>
+<pre><code>As a [role], I want [feature], so that [benefit]
+
+Example:
+As a bank operations user,
+I want to view payment status in real-time,
+So that I can quickly identify failed payments.
+
+Acceptance Criteria:
+- Given a payment ID, system shows current status
+- Status updates within 5 seconds
+- Failed payments highlighted in red
+- Filter by status (Pending, Completed, Failed)
+
+Story Points: 5 (Fibonacci: 1, 2, 3, 5, 8, 13, 21)</code></pre>
+
+<h3>Q8: Sprint Velocity?</h3>
+<pre><code>Sprint 1: 25 pts | Sprint 2: 30 pts | Sprint 3: 28 pts
+Average velocity: ~28 pts/sprint
+140 pts remaining → ~5 sprints to complete</code></pre>
+
+<h3>Q9: Kanban vs Scrum?</h3>
+<table>
+<tr><th>Aspect</th><th>Scrum</th><th>Kanban</th></tr>
+<tr><td>Iterations</td><td>Fixed sprints</td><td>Continuous flow</td></tr>
+<tr><td>Roles</td><td>PO, SM, Dev Team</td><td>No prescribed roles</td></tr>
+<tr><td>Changes</td><td>Not during sprint</td><td>Anytime</td></tr>
+<tr><td>Best for</td><td>Product development</td><td>Support/maintenance</td></tr>
+</table>
+
+<hr>
+<div class="tip">
+<strong>💡 Key Interview Tips:</strong>
+<ul>
+<li>Share your experience with Scrum ceremonies</li>
+<li>Know estimation: Planning Poker, T-shirt sizing</li>
+<li>Understand Epic → Story → Task hierarchy</li>
+<li>Common Q: "Tell me about requirements changing mid-sprint"</li>
+<li>Know how to handle technical debt (dedicate % of sprint)</li>
+</ul>
+</div>
+<div class="nav"><a href="09-database.html">← Prev</a><a href="00-index.html">📋 Index</a><a href="11-cicd-resiliency-security.html">Next →</a></div>
+</div>
+</body>
+</html>

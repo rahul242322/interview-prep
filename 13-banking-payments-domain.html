@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13 - Banking Payments Domain</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.7;color:#1a1a2e;background:#f0f2f5;padding:10px;font-size:16px}.container{max-width:800px;margin:0 auto;background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,0.1)}h1{font-size:1.5em;color:#0d47a1;border-bottom:3px solid #0d47a1;padding-bottom:10px;margin-bottom:20px}h2{font-size:1.3em;color:#1565c0;margin:25px 0 15px;padding:8px 12px;background:#e3f2fd;border-radius:8px}h3{font-size:1.1em;color:#c62828;margin:20px 0 10px}p,li{margin-bottom:8px}ul,ol{padding-left:20px;margin-bottom:15px}pre{background:#1e1e2e;color:#cdd6f4;padding:15px;border-radius:8px;overflow-x:auto;margin:12px 0;font-size:13px;line-height:1.5}code{font-family:'Fira Code',Consolas,monospace;font-size:0.9em}p code,li code{background:#e8eaf6;color:#c62828;padding:2px 6px;border-radius:4px}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;display:block;overflow-x:auto}th{background:#0d47a1;color:#fff;padding:10px 8px;text-align:left}td{padding:8px;border-bottom:1px solid #e0e0e0}tr:nth-child(even){background:#f5f5f5}hr{border:none;border-top:2px solid #e0e0e0;margin:25px 0}.tip{background:#fff3e0;border-left:4px solid #ff9800;padding:12px;border-radius:0 8px 8px 0;margin:15px 0}.nav{display:flex;justify-content:space-between;padding:10px 0;margin-bottom:15px;font-size:14px}.nav a{color:#0d47a1;text-decoration:none;padding:8px 12px;background:#e3f2fd;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="nav"><a href="12-system-design.html">← Prev</a><a href="00-index.html">📋 Index</a><a href="14-aws-cloud.html">Next →</a></div>
+<h1>13 - Banking Payments Domain</h1>
+
+<h3>Q1: Types of Payments</h3>
+<table>
+<tr><th>Type</th><th>Description</th><th>Speed</th></tr>
+<tr><td>ACH</td><td>Automated Clearing House (US domestic, batch)</td><td>1-3 days</td></tr>
+<tr><td>Wire Transfer</td><td>Real-time, high-value domestic</td><td>Same day</td></tr>
+<tr><td>SWIFT</td><td>International wire transfers</td><td>1-5 days</td></tr>
+<tr><td>RTGS</td><td>Real-Time Gross Settlement</td><td>Instant</td></tr>
+<tr><td>SEPA</td><td>Euro payments in EU</td><td>1 day</td></tr>
+<tr><td>Card</td><td>Credit/Debit card</td><td>Instant auth, T+1 settle</td></tr>
+</table>
+
+<h3>Q2: Payment Processing Lifecycle</h3>
+<pre><code>1. Initiation    → Customer creates payment
+2. Validation    → Check format, fields, limits
+3. Screening     → Sanctions/AML/Fraud checks
+4. Enrichment    → Add routing info, correspondent bank
+5. Authorization → Check balance, credit limits
+6. Execution     → Send to payment network (SWIFT, ACH)
+7. Clearing      → Netting of obligations between banks
+8. Settlement    → Actual transfer of funds
+9. Reconciliation→ Match sent vs received
+10. Reporting    → Regulatory reports, statements</code></pre>
+
+<h3>Q3: What is SWIFT?</h3>
+<p>Society for Worldwide Interbank Financial Telecommunication. Messaging network connecting 11,000+ banks. Does NOT transfer money — sends secure payment instructions.</p>
+<pre><code>Key Message Types:
+MT103 → Single customer credit transfer (most common)
+MT202 → Bank-to-bank transfer
+MT940 → End-of-day account statement
+MT950 → Statement message
+
+MT103 Structure:
+:20: Transaction Reference
+:23B: Bank Operation Code (CRED)
+:32A: Value Date / Currency / Amount
+:50K: Ordering Customer (sender)
+:59:  Beneficiary Customer (receiver)
+:71A: Charges (BEN/OUR/SHA)</code></pre>
+
+<h3>Q4: What is ISO 20022?</h3>
+<p>New global standard replacing SWIFT MT messages.</p>
+<pre><code>MT (old) → Fixed-length, limited data
+MX (new) → XML-based, rich data, structured
+
+Key messages:
+pain.001 → Customer Credit Transfer Initiation
+pacs.008 → FI to FI Customer Credit Transfer
+camt.053 → Bank-to-Customer Statement
+
+Benefits: Richer data, better STP, global interoperability</code></pre>
+
+<h3>Q5: Straight-Through Processing (STP)?</h3>
+<pre><code>Automated end-to-end processing without manual intervention.
+High STP (&gt;95%) = Good
+Low STP = Manual repairs needed
+
+Common STP breaks:
+- Missing beneficiary details
+- Sanctions screening hit (false positive)
+- Format errors
+- Missing correspondent bank info</code></pre>
+
+<h3>Q6: Reconciliation?</h3>
+<pre><code>Matching internal records with external statements.
+
+Types:
+1. Bank Reconciliation: Ledger vs bank statement
+2. Intercompany: Between entities
+3. Nostro/Vostro: Correspondent bank accounts
+
+Process:
+  Internal Records ↔ MATCH ↔ External Statements (MT940/camt.053)
+  Matched → Auto-reconciled
+  Unmatched → Investigation → Manual resolution</code></pre>
+
+<h3>Q7: Nostro and Vostro accounts?</h3>
+<pre><code>Nostro ("Our account with you"):
+  Bank A's account held at Bank B (in B's currency)
+
+Vostro ("Your account with us"):
+  Same account, Bank B's perspective
+
+Example:
+  HDFC (India) has USD account at JPMorgan (US)
+  HDFC calls it "Nostro" | JPMorgan calls it "Vostro"</code></pre>
+
+<h3>Q8: AML/KYC?</h3>
+<ul>
+<li><strong>AML:</strong> Sanctions screening (OFAC, EU, UN), transaction monitoring, SARs</li>
+<li><strong>KYC:</strong> Customer identification, risk assessment, ongoing monitoring</li>
+<li>Every payment screened against sanctions lists</li>
+<li>High-risk transactions flagged for manual review</li>
+</ul>
+
+<h3>Q9: Payment Netting?</h3>
+<pre><code>Without: Bank A→B: $100, Bank B→A: $80 = 2 transfers
+With:    Net: Bank A→B: $20 = 1 transfer (saves liquidity)</code></pre>
+
+<h3>Q10: Key Banking Terms</h3>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td>Beneficiary</td><td>Person receiving payment</td></tr>
+<tr><td>Originator</td><td>Person sending payment</td></tr>
+<tr><td>Correspondent Bank</td><td>Intermediary for cross-border</td></tr>
+<tr><td>Value Date</td><td>Date funds available to beneficiary</td></tr>
+<tr><td>Cut-off Time</td><td>Deadline for same-day processing</td></tr>
+<tr><td>Float</td><td>Time between initiation and settlement</td></tr>
+<tr><td>T+1, T+2</td><td>Settlement days after trade date</td></tr>
+</table>
+
+<hr>
+<div class="tip">
+<strong>💡 Key Interview Tips:</strong>
+<ul>
+<li>Know payment lifecycle end-to-end</li>
+<li>SWIFT MT103 is most asked message type</li>
+<li>ISO 20022 migration is a hot topic</li>
+<li>Know clearing vs settlement difference</li>
+<li>Relate tech skills to domain (Kafka for events, microservices for payment hub)</li>
+</ul>
+</div>
+<div class="nav"><a href="12-system-design.html">← Prev</a><a href="00-index.html">📋 Index</a><a href="14-aws-cloud.html">Next →</a></div>
+</div>
+</body>
+</html>
